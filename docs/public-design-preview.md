@@ -1,30 +1,25 @@
-# Public design review preview
+# Smitten design review preview
 
-This branch refines the homepage/results and vendor profile before extending the design into authenticated workspaces. It is based on `payments/remove-escrow` (PR #23); the design changes do not modify payment, database, authentication or deployment configuration. Do not merge either branch into main without the owner's instruction.
+This branch preserves Smitten's current editorial homepage: its hero, Nigerian photography, wording, sections, navigation, illustrative wedding plan, marketplace and city discovery. The only homepage change is a moving service-category strip that keeps the original six services, icons and descriptions.
+
+The branch is based on `payments/remove-escrow` (PR #23). Do not merge either branch into main without the owner's instruction. Payment logic, database schema, authentication and deployment configuration are unchanged.
 
 ## Review
 
-- `/`: shorter homepage, existing Nigerian photography, shared wine/cream identity, explicit service/location/budget search.
-- The service categories form a continuous horizontal slider. Hover, keyboard focus and manual browsing pause motion; an explicit Pause/Play control is available. Reduced-motion preferences show a static grid. Repeated visual items are excluded from the screen-reader and keyboard sequence.
-- `/?location=Lagos#featured`: vendor results with removable applied filters, keyword search, shareable URL and browser Back support.
-- `/vendor/<existing-id>`: adaptive one/two/three-file preview, readable packages/reviews, genuine media fallback, and focused enquiry panel.
-- At narrow widths, the public navigation becomes a menu; vendor profiles get a bottom enquiry action and the form occupies the screen. Toasts clear that action.
-- Unconnected showcase profiles explain their status instead of promising an enquiry can be delivered.
-- No fabricated reviews, availability or portfolio work were added. Repeated sample vendor images and incomplete vendor biographies need owner/vendor content review.
+- `/`: existing homepage structure and editorial stylesheet retained.
+- `/#categories`: continuously moving categories in the existing design. Each category still applies the existing marketplace filter. Pause/Play controls are available; keyboard browsing switches to a normal list.
+- Motion starts through CSS as soon as the page displays, including before React hydration. There is no animation-frame scroll loop or carousel dependency.
+- Reduced-motion preferences default to a static category list. A deliberate Play click can enable this slider without changing system preferences. Visual repeats are excluded from the keyboard and screen-reader sequence.
+- `/#featured`: existing marketplace cards and search behaviour retained.
+- `/vendor/<existing-id>`: the separate preview retains the earlier adaptive portfolio, readable packages/reviews, missing-media fallback and focused enquiry panel improvements. These do not restyle the homepage.
+- Existing authenticated customer, vendor and admin workspace layouts are unchanged.
 
-## Functional boundaries
+## Boundaries
 
-Existing vendor, favourite and enquiry endpoints are reused. Search only filters data returned by the current marketplace API; no new sort, availability or verification claims are introduced. A failed image produces a labelled neutral fallback, never another vendor's photograph.
+Existing vendor, favourites and enquiry endpoints are reused. No new reviews, prices, availability or verification claims are introduced. Profile enquiries requiring sign-in retain a tab-local draft for up to one hour and clear it after successful submission. Normal server validation remains authoritative.
 
-An enquiry that requires sign-in retains its fields in tab-local session storage for up to one hour, reopens the correct vendor/package after sign-in, and removes its draft after successful submission. Normal authentication, access checks and server validation remain authoritative.
+## Validation
 
-## Checks
+Production TypeScript and Next.js builds are checked. The initial profile/public-page work passed the existing vendor and direct-settlement payment regressions against isolated PostgreSQL and mocked providers.
 
-- Production TypeScript and Next.js production build.
-- Existing vendor API and direct-settlement payment regression suites against isolated PostgreSQL and mocked providers.
-- Browser layout review of static renders from the implemented components at desktop and mobile widths, covering homepage/search, portfolio counts and enquiry fields. These use labelled fixtures with mocked account navigation; they do not verify hydrated search, saving or enquiry submission.
-- The Vercel preview builds successfully and retains normal Vercel sign-in protection. Live browser interaction requires an authenticated Vercel session. Authenticated enquiry submission and real payments remain unverified.
-
-The shared styles are scoped to `.smitten-public`; approved customer, vendor and admin workspace layouts retain their existing styles. The previous homepage-only stylesheet remains available in the repository but is no longer loaded by the redesigned homepage.
-
-Category slider validation: the actual interactive component was bundled into an isolated local harness and checked in the browser for automatic movement, Pause/Play state, category selection and mobile layout. No third-party carousel dependency was added.
+The restored homepage is compared with its original source; only the category import and category rendering differ. The full original homepage render is used to check CSS motion before hydration, and the interactive slider is checked with the original icons/descriptions in a local browser harness. Live Vercel interaction still requires Vercel sign-in. Authenticated enquiry submission and real payments are outside the visual checks.

@@ -1,0 +1,243 @@
+/* The service slider inherits the surrounding Smitten theme. */
+.category-slider {
+  --slider-ink: var(--ink, #352a2a);
+  --slider-accent: var(--coral, #713b49);
+  --slider-line: var(--line, #dfd6cc);
+  width: 100%;
+  min-width: 0;
+}
+.category-slider-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 20px;
+}
+.category-slider-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 44px;
+}
+.category-slider-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin: 14px 0 6px;
+  min-height: 44px;
+}
+.category-slider .category-slider-pause {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: auto;
+  min-height: 44px;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--slider-accent);
+  border: 1px solid var(--slider-line);
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.category-slider-pause svg {
+  flex-shrink: 0;
+}
+.category-slider-viewport {
+  overflow-x: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  padding-block: 6px;
+}
+.category-slider-viewport::-webkit-scrollbar {
+  display: none;
+}
+.category-slider-track {
+  display: flex;
+  width: max-content;
+  animation: smitten-category-flow var(--slider-duration, 66s) linear infinite;
+  will-change: transform;
+}
+.category-slider-group {
+  display: flex;
+  flex-shrink: 0;
+  gap: 30px;
+  padding-right: 30px;
+}
+.category-slider .category-slider-item {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: 340px;
+  min-height: 118px;
+  padding: 24px 10px;
+  flex-shrink: 0;
+  color: var(--slider-ink);
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--slider-line);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.category-slider-item:is(:hover, [aria-pressed="true"], .selected) {
+  background: #f1eae3;
+  color: var(--slider-accent);
+}
+.category-slider-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 56px;
+  height: 56px;
+  border-radius: 50%;
+  color: var(--slider-accent);
+  background: #f0e6e1;
+}
+.category-slider-copy-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.category-slider-copy-text strong {
+  font-size: 23px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+}
+.category-slider-copy-text small {
+  color: #82716e;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.category-slider-item:focus-visible {
+  outline: 2px solid var(--slider-accent);
+  outline-offset: -3px;
+}
+.category-slider-pause:focus-visible {
+  outline: 2px solid var(--slider-accent);
+  outline-offset: 3px;
+}
+.category-slider[data-static] .category-slider-track {
+  width: 100%;
+}
+.category-slider[data-static] .category-slider-group {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  padding: 0;
+  gap: 0 30px;
+}
+.category-slider[data-static] .category-slider-item {
+  width: 100%;
+}
+@media (max-width: 700px) {
+  .category-slider-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .category-slider-heading-actions {
+    width: 100%;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .category-slider-group {
+    gap: 20px;
+    padding-right: 20px;
+  }
+  .category-slider .category-slider-item {
+    width: 290px;
+    min-height: 110px;
+  }
+  .category-slider-copy-text strong {
+    font-size: 21px;
+  }
+  .category-slider-icon {
+    flex-basis: 48px;
+    height: 48px;
+  }
+  .category-slider[data-static] .category-slider-group {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 16px;
+  }
+}
+@media (max-width: 440px) {
+  .category-slider[data-static] .category-slider-group {
+    grid-template-columns: 1fr;
+  }
+}
+/* Motion starts with CSS, including before React finishes hydrating. */
+@keyframes smitten-category-flow {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.category-slider[data-paused] .category-slider-track {
+  animation-play-state: paused;
+}
+.category-slider-viewport:focus-within {
+  overflow-x: auto;
+}
+.category-slider-viewport:focus-within .category-slider-track {
+  animation: none !important;
+  transform: none;
+}
+.category-slider-viewport:focus-within .category-slider-copy {
+  display: none;
+}
+.category-slider[data-static] .category-slider-copy {
+  display: none;
+}
+.category-slider[data-static] .category-slider-track {
+  animation: none !important;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .category-slider:not([data-user-play]) .category-slider-copy {
+    display: none;
+  }
+  .category-slider:not([data-user-play]) .category-slider-track {
+    width: 100%;
+    animation: none !important;
+    transform: none;
+  }
+  .category-slider:not([data-user-play]) .category-slider-group {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    padding: 0;
+    gap: 0 30px;
+  }
+  .category-slider:not([data-user-play]) .category-slider-item {
+    width: 100%;
+    transition: none;
+  }
+  @media (max-width: 700px) {
+    .category-slider:not([data-user-play]) .category-slider-group {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 16px;
+    }
+  }
+  @media (max-width: 440px) {
+    .category-slider:not([data-user-play]) .category-slider-group {
+      grid-template-columns: 1fr;
+    }
+  }
+  /* A deliberate Play click opts this slider into motion without changing OS settings. */
+  .category-slider[data-user-play] .category-slider-track {
+    animation: smitten-category-flow var(--slider-duration, 66s) linear infinite !important;
+  }
+  .category-slider[data-user-play][data-paused] .category-slider-track {
+    animation-play-state: paused !important;
+  }
+}
+
+.category-slider .category-slider-viewport:focus-within .category-slider-track {
+  animation: none !important;
+}
