@@ -114,7 +114,7 @@ export default function AdminFinanceClient({ initialPayments }: { initialPayment
                 {disputeOpen && <button disabled={busyId === payment.id} onClick={() => void runAction(payment.id,"resolve_dispute")}>
                   <CheckCircle2 size={15} /> Resolve dispute
                 </button>}
-                {payment.settlementMode === "direct" ? <small>Any refund needs vendor agreement and Paystack reconciliation.</small> : <button className="refund" disabled={busyId === payment.id || !refundable || refundActive} onClick={() => void runAction(payment.id,"refund")}>
+                {payment.settlementMode === "direct" ? <small>Refunds require support review and Paystack reconciliation.</small> : <button className="refund" disabled={busyId === payment.id || !refundable || refundActive} onClick={() => void runAction(payment.id,"refund")}>
                   <RotateCcw size={15} /> {refundActive ? "Refund processing" : "Full refund"}
                 </button>}
               </div>

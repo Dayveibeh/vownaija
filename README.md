@@ -227,8 +227,8 @@ deactivating destinations needed by in-flight payments or legacy records.
 Support reports remain available for full and partially paid bookings. Reports
 notify both parties and admins but do not stop direct settlement or automatically
 refund the customer. Closing a direct support case moves no money. The legacy
-one-click refund control rejects direct settlements: support must agree any refund
-with the vendor and reconcile it with Paystack. This does not remove bank/provider
+one-click refund control rejects direct settlements: support must review any refund,
+coordinate with the vendor and reconcile it with Paystack. This does not remove bank/provider
 dispute or consumer-remedy obligations.
 
 Validation: `npm run test:payments` uses isolated PostgreSQL and mocked Paystack
