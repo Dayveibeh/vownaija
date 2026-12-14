@@ -7,9 +7,9 @@ The branch is based on `payments/remove-escrow` (PR #23). Do not merge either br
 ## Review
 
 - `/`: existing homepage structure and editorial stylesheet retained.
-- `/#categories`: continuously moving categories in the existing design. Each category still applies the existing marketplace filter. Pause/Play controls are available; keyboard browsing switches to a normal list.
+- `/#categories`: continuously moving categories in the existing design. Each category still applies the existing marketplace filter. The strip pauses on mouse hover and resumes when the pointer leaves, without Play/Pause controls; keyboard browsing switches to a normal list.
 - Motion starts through CSS as soon as the page displays, including before React hydration. There is no animation-frame scroll loop or carousel dependency.
-- Reduced-motion preferences default to a static category list. A deliberate Play click can enable this slider without changing system preferences. Visual repeats are excluded from the keyboard and screen-reader sequence.
+- Reduced-motion preferences show a static category list. Visual repeats are excluded from the keyboard and screen-reader sequence.
 - `/#featured`: existing marketplace cards and search behaviour retained.
 - `/vendor/<existing-id>`: the separate preview retains the earlier adaptive portfolio, readable packages/reviews, missing-media fallback and focused enquiry panel improvements. These do not restyle the homepage.
 - Existing authenticated customer, vendor and admin workspace layouts are unchanged.
