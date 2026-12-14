@@ -557,3 +557,10 @@ body .couple-dashboard-content {
 .couple-planning-task strong, .couple-planning-task small { display:block; }
 .couple-planning-task small { color:#70656a; margin-top:5px; font-size:15px; }
 .budget-card > .button, .next-steps-card > .button { margin:20px 24px; }
+
+/* Unread activity belongs beside the destination it relates to. */
+body .workspace-unread-badge{display:inline-flex;align-items:center;justify-content:center;min-width:22px;min-height:22px;padding:2px 6px;border-radius:999px;background:#713b49;color:#fff;font-size:12px;font-weight:700;line-height:1.2;flex-shrink:0}
+body .workspace-navigation-links{flex-wrap:wrap}
+body .workspace-search button{display:grid;place-items:center;min-width:36px;min-height:36px;padding:0;background:transparent;border:0;color:#713b49;cursor:pointer}
+body .workspace-search input{font-size:16px}
+@media(max-width:760px){body .workspace-vendors .workspace-topbar-middle{display:block;grid-column:1/-1;grid-row:2}body .workspace-vendors .workspace-search{width:100%}}

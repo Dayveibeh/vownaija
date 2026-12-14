@@ -1,3 +1,4 @@
+import { WorkspaceActivityRead } from "../../components/WorkspaceActivityRead";
 import { auth } from "@clerk/nextjs/server";
 import { notFound, redirect } from "next/navigation";
 import { requireActiveUserProfile } from "@/lib/accounts";
@@ -16,6 +17,7 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
   if (!profile) redirect("/account/setup");
 
   const { bookingId } = await params;
+  const through=new Date().toISOString();
   const booking = await getBookingForAccount(bookingId, userId, profile.role);
   if (!booking) notFound();
 
@@ -26,5 +28,5 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
   ]);
   if (!quote || !paymentSummary) notFound();
 
-  return <BookingDetailClient reviewState={reviewState} booking={booking} quote={quote} role={profile.role} paymentSummary={paymentSummary} />;
+  return <>{profile.role==="couple" && <WorkspaceActivityRead section="bookings" through={through} id={booking.id}/>}<BookingDetailClient reviewState={reviewState} booking={booking} quote={quote} role={profile.role} paymentSummary={paymentSummary} /></>;
 }

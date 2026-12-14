@@ -60,7 +60,6 @@ export default function CoupleDashboardClient({
   const [quoteCount, setQuoteCount] = useState(0);
   const [quoteValue, setQuoteValue] = useState(0);
   const [notice, setNotice] = useState("");
-  const [query, setQuery] = useState("");
   const firstName = profile.fullName.split(/\s+/)[0] || "there";
   const initials =
     profile.fullName
@@ -248,30 +247,15 @@ export default function CoupleDashboardClient({
           role="couple"
           activeSection={accountOpen ? "settings" : showingSaved ? "saved" : "overview"}
           className="couple-dashboard-top"
-          search={
-            <label className="workspace-search">
-              <Search />
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && query.trim())
-                    window.location.href = `/?q=${encodeURIComponent(query.trim())}#featured`;
-                }}
-                placeholder="Search vendors, quotes or messages…"
-              />
-            </label>
-          }
           accountControls={
             <div className="couple-top-actions">
-              <Link href="/">Browse marketplace</Link>
+              <Link href="/couples/vendors">Browse marketplace</Link>
               <Link
                 className="couple-notification-button"
-                href="/couples/messages"
-                aria-label="Open messages"
+                href="/notifications"
+                aria-label="Open notifications"
               >
                 <Bell />
-                {unreadMessages > 0 && <span />}
               </Link>
               <div className="couple-account-wrap">
                 <button
@@ -300,7 +284,7 @@ export default function CoupleDashboardClient({
                 Your favourite people, places and plans, all in one place.
               </span>
             </div>
-            <Link href="/" className="button button-primary">
+            <Link href="/couples/vendors" className="button button-primary">
               Find vendors <Search size={16} />
             </Link>
           </div>
@@ -370,7 +354,7 @@ export default function CoupleDashboardClient({
                   <h2>{showingSaved ? "Your saved vendors" : "Vendors ready to hear from you"}</h2>
                   <p>{showingSaved ? "Your favourites, together in one place" : "Live Smitten vendors are shown first"}</p>
                 </div>
-                <Link href="/#featured">
+                <Link href="/couples/vendors">
                   Browse all <ArrowRight />
                 </Link>
               </div>
@@ -516,7 +500,7 @@ export default function CoupleDashboardClient({
                 <small>Preferences and planning details</small>
               </span>
             </Link>
-            <Link href="/">
+            <Link href="/couples/vendors">
               <Search size={17} />
               <span>
                 <strong>Browse marketplace</strong>
