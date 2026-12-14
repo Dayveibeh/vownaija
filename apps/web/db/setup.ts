@@ -426,6 +426,13 @@ export async function setupDatabaseSchema() {
     sql`CREATE INDEX IF NOT EXISTS payment_reconciliations_order_idx ON payment_reconciliations(payment_order_id,created_at DESC)`,
     sql`CREATE INDEX IF NOT EXISTS payout_releases_vendor_idx ON payout_releases(vendor_owner_clerk_user_id)`,
     sql`CREATE INDEX IF NOT EXISTS payout_releases_status_idx ON payout_releases(status)`,
+    sql`CREATE TABLE IF NOT EXISTS workspace_activity_reads (
+      clerk_user_id text NOT NULL REFERENCES smitten_users(clerk_user_id) ON DELETE CASCADE,
+      section text NOT NULL CHECK (section IN ('quotes','bookings','payments')),
+      entity_id text NOT NULL,
+      seen_version_at timestamptz NOT NULL,
+      PRIMARY KEY (clerk_user_id,section,entity_id)
+    )`,
     sql`CREATE INDEX IF NOT EXISTS notifications_user_created_idx ON notifications(clerk_user_id,created_at DESC)`,
     sql`CREATE INDEX IF NOT EXISTS notifications_user_unread_idx ON notifications(clerk_user_id,read_at)`,
     sql`CREATE INDEX IF NOT EXISTS payment_cases_payment_idx ON payment_cases(payment_order_id)`,

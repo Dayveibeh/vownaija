@@ -1,3 +1,4 @@
+import { WorkspaceActivityRead } from "../../components/WorkspaceActivityRead";
 import { auth } from "@clerk/nextjs/server";
 import { notFound, redirect } from "next/navigation";
 import { requireActiveUserProfile } from "@/lib/accounts";
@@ -14,8 +15,9 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ qu
   if (!profile) redirect("/account/setup");
 
   const { quoteId } = await params;
+  const through=new Date().toISOString();
   const quote = await getQuoteForAccount(quoteId, userId, profile.role);
   if (!quote) notFound();
 
-  return <QuoteDetailClient quote={quote} role={profile.role} />;
+  return <>{profile.role==="couple" && <WorkspaceActivityRead section="quotes" through={through} id={quote.id}/>}<QuoteDetailClient quote={quote} role={profile.role} /></>;
 }

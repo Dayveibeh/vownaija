@@ -3,23 +3,15 @@
 import { ReviewList } from "../../components/ReviewList";
 import type { ReviewView } from "@/lib/reviews";
 import Link from "next/link";
-import Image from "next/image";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Check, Heart, Instagram, MapPin, Share2, Star, X } from "lucide-react";
 import {
-  ArrowLeft,
-  Check,
-  ChevronRight,
-  Heart,
-  Instagram,
-  MapPin,
-  MessageCircle,
-  Share2,
-  Star,
-  X,
-} from "lucide-react";
-import { formatNaira, type MarketplaceVendorDetailRecord } from "@smitten/shared";
-import { Brand } from "../../components/Brand";
-import { SessionAccountNav } from "../../components/SessionAccountNav";
+  formatNaira,
+  type MarketplaceVendorDetailRecord,
+} from "@smitten/shared";
+import { PublicHeader } from "../../components/PublicHeader";
+import { PortfolioMedia } from "../../components/PortfolioMedia";
+import "../../public-marketplace.css";
 
 export default function VendorProfileClient({
   vendor,
@@ -32,22 +24,74 @@ export default function VendorProfileClient({
   autoOpenEnquiry?: boolean;
   initialPackageId?: string | null;
 }) {
-  const [quoteOpen, setQuoteOpen] = useState(autoOpenEnquiry && Boolean(vendor.acceptingEnquiries));
+  const [quoteOpen, setQuoteOpen] = useState(
+    autoOpenEnquiry && Boolean(vendor.acceptingEnquiries),
+  );
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [enquiryError, setEnquiryError] = useState("");
   const [conversationId, setConversationId] = useState("");
-  const [selectedPackageId, setSelectedPackageId] = useState<string | null>(initialPackageId);
+  const [selectedPackageId, setSelectedPackageId] = useState<string | null>(
+    initialPackageId,
+  );
   const [contactName, setContactName] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [favouritesLoaded, setFavouritesLoaded] = useState(false);
   const [savingFavourite, setSavingFavourite] = useState(false);
   const [saved, setSaved] = useState(false);
   const [notice, setNotice] = useState("");
+  const enquiryDialog = useRef<HTMLDialogElement>(null);
+  const [details, setDetails] = useState({
+    weddingDate: "",
+    weddingLocation: "",
+    guestCount: "",
+    budgetBand: "",
+    message: "",
+  });
+  const draftKey = `smitten-enquiry-draft:${vendor.id}`;
+
+  useEffect(() => {
+    try {
+      const stored = JSON.parse(sessionStorage.getItem(draftKey) ?? "null");
+      if (stored && Date.now() - Number(stored.savedAt) < 60 * 60 * 1000) {
+        const field = (key: string) =>
+          typeof stored[key] === "string" ? stored[key] : "";
+        setDetails({
+          weddingDate: field("weddingDate"),
+          weddingLocation: field("weddingLocation"),
+          guestCount: field("guestCount"),
+          budgetBand: field("budgetBand"),
+          message: field("message"),
+        });
+        setContactName(field("contactName"));
+        setContactEmail(field("contactEmail"));
+        if (
+          !initialPackageId &&
+          vendor.packages.some((item) => item.id === stored.packageId)
+        )
+          setSelectedPackageId(stored.packageId);
+      } else sessionStorage.removeItem(draftKey);
+    } catch {
+      /* A blocked or stale session draft must not prevent enquiries. */
+    }
+  }, [draftKey, vendor.packages, initialPackageId]);
+
+  useEffect(() => {
+    const dialog = enquiryDialog.current;
+    if (!dialog) return;
+    if (quoteOpen && !dialog.open) dialog.showModal();
+    else if (!quoteOpen && dialog.open) dialog.close();
+    if (!quoteOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [quoteOpen]);
 
   useEffect(() => {
     void fetch("/api/account/session", { cache: "no-store" })
-      .then((response) => response.ok ? response.json() : null)
+      .then((response) => (response.ok ? response.json() : null))
       .then((result) => {
         if (!result?.profile) return;
         setContactName(result.profile.fullName ?? "");
@@ -58,12 +102,17 @@ export default function VendorProfileClient({
 
   useEffect(() => {
     void fetch("/api/favourites", { cache: "no-store" })
-      .then((response) => response.ok ? response.json() : null)
+      .then((response) => (response.ok ? response.json() : null))
       .then((result) => {
         if (!Array.isArray(result?.favourites)) return;
-        setSaved(result.favourites.some((item: { vendorId: string }) => item.vendorId === vendor.id));
+        setSaved(
+          result.favourites.some(
+            (item: { vendorId: string }) => item.vendorId === vendor.id,
+          ),
+        );
       })
-      .catch(() => undefined).finally(() => setFavouritesLoaded(true));
+      .catch(() => undefined)
+      .finally(() => setFavouritesLoaded(true));
   }, [vendor.id]);
 
   useEffect(() => {
@@ -100,12 +149,16 @@ export default function VendorProfileClient({
     } catch {
       setSaved(!next);
       setNotice("We couldn’t update your saved vendors. Please try again.");
-    } finally { setSavingFavourite(false); }
+    } finally {
+      setSavingFavourite(false);
+    }
   }
 
   function openEnquiry(packageId: string | null = null) {
     if (!vendor.acceptingEnquiries) {
-      setNotice("This showcase profile hasn’t connected its Smitten inbox yet. Try a vendor marked as accepting enquiries.");
+      setNotice(
+        "This showcase profile hasn’t connected its Smitten inbox yet. Try a vendor marked as accepting enquiries.",
+      );
       return;
     }
     setSelectedPackageId(packageId);
@@ -128,7 +181,8 @@ export default function VendorProfileClient({
           vendorId: vendor.id,
           packageId: selectedPackageId,
           requestedService: selectedPackageId
-            ? vendor.packages.find((item) => item.id === selectedPackageId)?.title ?? vendor.category
+            ? (vendor.packages.find((item) => item.id === selectedPackageId)
+                ?.title ?? vendor.category)
             : vendor.category,
           weddingDate: String(form.get("weddingDate") ?? "") || null,
           weddingLocation: String(form.get("weddingLocation") ?? ""),
@@ -141,130 +195,503 @@ export default function VendorProfileClient({
       });
 
       if (response.status === 401) {
-        window.location.href = `/couples/sign-up?mode=signin&returnTo=${encodeURIComponent(window.location.pathname)}`;
+        try {
+          sessionStorage.setItem(
+            draftKey,
+            JSON.stringify({
+              ...details,
+              contactName,
+              contactEmail,
+              packageId: selectedPackageId,
+              savedAt: Date.now(),
+            }),
+          );
+        } catch {
+          /* Sign-in remains available without browser storage. */
+        }
+        const returnTo = new URL(window.location.href);
+        returnTo.searchParams.set("enquire", "1");
+        if (selectedPackageId)
+          returnTo.searchParams.set("package", selectedPackageId);
+        window.location.href = `/couples/sign-up?mode=signin&returnTo=${encodeURIComponent(returnTo.pathname + returnTo.search)}`;
         return;
       }
 
       const result = await response.json();
-      if (!response.ok) throw new Error(result?.message || "We couldn’t send your enquiry.");
+      if (!response.ok)
+        throw new Error(result?.message || "We couldn’t send your enquiry.");
 
       setConversationId(String(result.conversationId));
+      try {
+        sessionStorage.removeItem(draftKey);
+      } catch {
+        /* Optional session draft. */
+      }
       setSubmitted(true);
     } catch (error) {
-      setEnquiryError(error instanceof Error ? error.message : "We couldn’t send your enquiry just now.");
+      setEnquiryError(
+        error instanceof Error
+          ? error.message
+          : "We couldn’t send your enquiry just now.",
+      );
     } finally {
       setSubmitting(false);
     }
   }
 
-  const gallery = vendor.gallery.length ? vendor.gallery : [vendor.imageUrl];
-  const galleryMain = vendor.imageUrl;
-  const secondary = gallery.filter((url) => url !== galleryMain).slice(0, 2);
-  const location = vendor.state && vendor.state !== vendor.location
-    ? vendor.location + ", " + vendor.state
-    : vendor.location;
+  const gallery = [
+    ...new Set(
+      [vendor.imageUrl, ...vendor.gallery].filter(
+        (media) => Boolean(media) && !media.includes("vendor-placeholder.svg"),
+      ),
+    ),
+  ];
+  const previewGallery = gallery.slice(0, 3);
+  const location =
+    vendor.state && vendor.state !== vendor.location
+      ? vendor.location + ", " + vendor.state
+      : vendor.location;
+  const serviceArea =
+    vendor.travelDistance === "My city only"
+      ? "Local services"
+      : vendor.travelDistance;
 
   return (
-    <main className="profile-page">
-      <header className="profile-header">
-        <Brand />
-        <nav>
-          <Link href="/"><ArrowLeft size={16} /> Back to search</Link>
-          <a href="#about">About</a>
-          <a href="#packages">Packages</a>
-          <a href="#reviews">Reviews</a>
-        </nav>
-        <div className="profile-header-actions">
-          <SessionAccountNav variant="compact" />
-          <button className="button button-primary button-small" onClick={() => openEnquiry()}>Request a quote</button>
-        </div>
-      </header>
-
-      <section className="profile-gallery">
-        <div className="gallery-main"><img src={galleryMain} alt={vendor.businessName + " wedding portfolio"} /></div>
-        <div>{secondary.map((media, index) => media.endsWith(".mp4") ? <video key={media} src={media} controls preload="metadata" aria-label={vendor.businessName + " portfolio video"} /> : <img key={media} src={media} alt={vendor.businessName + " portfolio " + (index + 2)} />)}</div>
-        <span className="gallery-count">{vendor.gallery.length} portfolio files</span>
-      </section>
-
-      <section className="profile-body">
-        <article className="profile-content">
-          <div className="profile-title-block">
-            <p className="vendor-category">{vendor.category}</p>
-            <h1>{vendor.businessName}</h1>
-            <div className="profile-subline">
-              <span><MapPin size={15} /> {location} · {vendor.travelDistance}</span>
-              <span><Star size={15} fill="currentColor" /> <strong>{vendor.reviewCount ? Number(vendor.rating).toFixed(1) : "New vendor"}</strong>{vendor.reviewCount > 0 && ` · ${vendor.reviewCount} reviews`}</span>
-            </div>
-            <div className="profile-actions">
-              <button className={saved ? "saved" : ""} disabled={savingFavourite || !favouritesLoaded} onClick={() => void toggleSaved()}><Heart size={17} fill={saved ? "currentColor" : "none"} /> {saved ? "Saved" : "Save"}</button>
-              <button onClick={() => { navigator.clipboard.writeText(window.location.href).then(() => setNotice("Profile link copied")).catch(() => setNotice("Share this page from your browser menu")); }}><Share2 size={17} /> Share</button>
-              {vendor.instagram ? <a href={vendor.instagram} target="_blank" rel="noreferrer"><Instagram size={17} /> Instagram</a> : null}
-            </div>
+    <div className="smitten-public public-profile">
+      <PublicHeader profile />
+      <main id="main-content" className="public-container">
+        <section
+          className="public-profile-top"
+          aria-label={`${vendor.businessName} portfolio preview`}
+        >
+          <Link className="public-profile-back" href="/#featured">
+            Back to vendors
+          </Link>
+          <div
+            className={`public-profile-gallery media-${previewGallery.length || "empty"}`}
+          >
+            {(previewGallery.length ? previewGallery : [""]).map(
+              (media, index) => (
+                <div key={media || "empty"}>
+                  <PortfolioMedia
+                    src={media}
+                    alt={`${vendor.businessName} portfolio ${index + 1}`}
+                    priority={index === 0}
+                    sizes={
+                      previewGallery.length === 1
+                        ? "(max-width: 700px) 92vw, 90vw"
+                        : "(max-width: 700px) 60vw, 55vw"
+                    }
+                  />
+                </div>
+              ),
+            )}
           </div>
-
-          <div className="profile-divider" />
-
-          <section id="about" className="profile-section">
-            <p className="eyebrow"><span /> About</p>
-            <h2>Meet <em>{vendor.businessName}.</em></h2>
-            <p>{vendor.about}</p>
-            <div className="profile-highlights">{vendor.highlights.map((item) => <span key={item}><Check size={16} /> {item}</span>)}</div>
-          </section>
-
-          {vendor.gallery.length > 0 && <section className="profile-section"><h2>Portfolio</h2><div className="vendor-public-media">{vendor.gallery.map((media, index) => media.endsWith(".mp4") ? <video key={media} src={media} controls preload="metadata" aria-label={`${vendor.businessName} portfolio video ${index + 1}`} /> : <Image key={media} src={media} width={800} height={600} unoptimized={!media.startsWith("/api/vendor-media/")} alt={`${vendor.businessName} portfolio ${index + 1}`} />)}</div></section>}
-
-          <section id="packages" className="profile-section">
-            <div className="profile-section-heading"><div><p className="eyebrow"><span /> Services</p><h2>Packages</h2></div><small>Prices shown in NGN · Custom quotes available</small></div>
-            <div className="package-list">
-              {vendor.packages.length === 0 && <p>Contact this vendor for a personalised quote.</p>}
-              {vendor.packages.map((item) => <article key={item.id}>
-                <div>{item.featured ? <span>Most popular</span> : null}<h3>{item.title}</h3><p>{item.description}</p></div>
-                <div><strong>From {formatNaira(item.price)}</strong><button onClick={() => openEnquiry(item.id)}>Get this quote <ChevronRight size={16} /></button></div>
-              </article>)}
-            </div>
-          </section>
-
-          <section id="reviews" className="profile-section reviews-section">
-            <div className="profile-section-heading"><div><p className="eyebrow"><span /> Reputation</p><h2>Couple reviews</h2></div></div>
-            <div className="rating-overview">
-              <div><strong>{vendor.reviewCount ? Number(vendor.rating).toFixed(1) : "New"}</strong><span>{vendor.reviewCount > 0 ? `${vendor.reviewCount} marketplace reviews` : "No reviews yet"}</span></div>
-              <p>Customer feedback from completed Smitten bookings.</p>
-            </div>
-            <ReviewList reviews={reviews} />
-          </section>
-        </article>
-
-        <aside className="profile-enquiry-card">
-          <div className="availability"><span /><strong>{vendor.acceptingEnquiries ? vendor.availability : "Showcase profile · Inbox not connected yet"}</strong></div>
-          <h3>Interested in {vendor.businessName}?</h3>
-          <p>Share your wedding details and request a personalised quote.</p>
-          <div className="vendor-profile-price"><small>Packages from</small><strong>{formatNaira(Number(vendor.startingPrice))}</strong></div>
-          <button className="button button-primary" onClick={() => openEnquiry()}>Request a free quote</button>
-          <div className="response-time"><MessageCircle size={17} /><span><strong>{vendor.acceptingEnquiries ? vendor.responseTime : "Browse their work for inspiration"}</strong>{vendor.acceptingEnquiries ? "No booking fee to enquire" : "Live enquiries are available on connected vendor profiles"}</span></div>
-        </aside>
-      </section>
-
-      {quoteOpen && <div className="modal-backdrop" onMouseDown={() => setQuoteOpen(false)}>
-        <section className="quote-modal" role="dialog" aria-modal="true" aria-label={"Request a quote from " + vendor.businessName} onMouseDown={(event) => event.stopPropagation()}>
-          <button className="modal-close" onClick={() => setQuoteOpen(false)} aria-label="Close"><X /></button>
-          {!submitted ? <>
-            <p className="eyebrow"><span /> Personal quote</p>
-            <h2>Tell {vendor.businessName} about your day</h2>
-            <p>The more detail you share, the more accurate your quote can be.</p>
-            {selectedPackageId && <div className="selected-package-note"><Check size={15} /><span>Enquiring about <strong>{vendor.packages.find((item) => item.id === selectedPackageId)?.title}</strong></span></div>}
-            <form onSubmit={sendQuote} className="quote-request-form">
-              <div><label>Your name<input name="contactName" value={contactName} onChange={(event) => setContactName(event.target.value)} required placeholder="Your full name" autoComplete="name" /></label><label>Email<input name="contactEmail" value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} required type="email" placeholder="you@example.com" autoComplete="email" /></label></div>
-              <div><label>Wedding date<input name="weddingDate" required type="date" /></label><label>Location<input name="weddingLocation" required placeholder="City or venue" /></label></div>
-              <div><label>Guest count<input name="guestCount" type="number" placeholder="e.g. 250" /></label><label>Budget range<select name="budgetBand" defaultValue=""><option value="" disabled>Choose a range</option><option>Under ₦1m</option><option>₦1m – ₦3m</option><option>₦3m – ₦7m</option><option>₦7m+</option></select></label></div>
-              <label>What do you need help with?<textarea name="message" required minLength={10} rows={4} placeholder="Tell the vendor about the style, traditions and services you have in mind…" /></label>
-              {enquiryError && <p className="form-error" role="alert">{enquiryError}</p>}
-              <button className="button button-primary" type="submit" disabled={submitting}>{submitting ? "Sending enquiry…" : "Send enquiry"} {!submitting && <ChevronRight size={17} />}</button>
-            </form>
-          </> : <div className="quote-success"><div><Check size={30} /></div><h2>Enquiry sent</h2><p>{vendor.businessName} now has your wedding details. Continue in your Smitten conversation to keep everything together.</p>{conversationId && <Link className="button button-primary" href={`/messages/${conversationId}`}>Open conversation <MessageCircle size={17} /></Link>}<button className="button button-dark" onClick={() => { setQuoteOpen(false); setSubmitted(false); setConversationId(""); setSelectedPackageId(null); }}>Keep browsing</button></div>}
+          <div className="public-portfolio-caption">
+            <span>
+              {gallery.length
+                ? `${gallery.length} portfolio ${gallery.length === 1 ? "file" : "files"}`
+                : "Portfolio not yet available"}
+            </span>
+            {gallery.length > 0 && <a href="#portfolio">View portfolio</a>}
+          </div>
         </section>
-      </div>}
+        <section className="profile-body">
+          <article className="profile-content">
+            <div className="profile-title-block">
+              <p className="vendor-category">{vendor.category}</p>
+              <h1>{vendor.businessName}</h1>
+              <div className="profile-subline">
+                <span>
+                  <MapPin size={15} /> {location}
+                  {serviceArea ? ` · ${serviceArea}` : ""}
+                </span>
+                <span>
+                  {vendor.reviewCount > 0 ? (
+                    <>
+                      <Star size={15} fill="currentColor" />
+                      <strong>{Number(vendor.rating).toFixed(1)}</strong>
+                      {` · ${vendor.reviewCount} ${vendor.reviewCount === 1 ? "review" : "reviews"}`}
+                    </>
+                  ) : (
+                    "New on Smitten · No reviews yet"
+                  )}
+                </span>
+              </div>
+              <div className="profile-actions">
+                <button
+                  className={saved ? "saved" : ""}
+                  disabled={savingFavourite || !favouritesLoaded}
+                  onClick={() => void toggleSaved()}
+                >
+                  <Heart size={17} fill={saved ? "currentColor" : "none"} />{" "}
+                  {saved ? "Saved" : "Save"}
+                </button>
+                <button
+                  onClick={() => {
+                    navigator.clipboard
+                      .writeText(window.location.href)
+                      .then(() => setNotice("Profile link copied"))
+                      .catch(() =>
+                        setNotice("Share this page from your browser menu"),
+                      );
+                  }}
+                >
+                  <Share2 size={17} /> Share
+                </button>
+                {vendor.instagram ? (
+                  <a href={vendor.instagram} target="_blank" rel="noreferrer">
+                    <Instagram size={17} /> Instagram
+                  </a>
+                ) : null}
+              </div>
+            </div>
 
-      {notice && <div className="dashboard-toast">{notice}</div>}
-    </main>
+            <div className="profile-divider" />
+
+            <section id="about" className="profile-section">
+              <h2>About {vendor.businessName}</h2>
+              <p>{vendor.about}</p>
+              <div className="profile-highlights">
+                {vendor.highlights.map((item) => (
+                  <span key={item}>
+                    <Check size={16} /> {item}
+                  </span>
+                ))}
+              </div>
+            </section>
+
+            <section id="packages" className="profile-section">
+              <div className="profile-section-heading">
+                <h2>Services & packages</h2>
+                <small>Prices in NGN · Custom quotes available</small>
+              </div>
+              <div className="package-list">
+                {vendor.packages.length === 0 && (
+                  <p>Contact this vendor for a personalised quote.</p>
+                )}
+                {vendor.packages.map((item) => (
+                  <article key={item.id}>
+                    <div>
+                      {item.featured ? <span>Featured package</span> : null}
+                      <h3>{item.title}</h3>
+                      <p>{item.description}</p>
+                    </div>
+                    <div>
+                      <strong>From {formatNaira(item.price)}</strong>
+                      <button onClick={() => openEnquiry(item.id)}>
+                        {vendor.acceptingEnquiries
+                          ? "Enquire about this package"
+                          : "Enquiries unavailable"}
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+
+            {gallery.length > 0 && (
+              <section id="portfolio" className="profile-section">
+                <div className="profile-section-heading">
+                  <h2>Portfolio</h2>
+                  <small>
+                    {gallery.length} {gallery.length === 1 ? "file" : "files"}
+                  </small>
+                </div>
+                <div className="public-portfolio-grid">
+                  {gallery.map((media, index) => (
+                    <div key={media}>
+                      <PortfolioMedia
+                        src={media}
+                        alt={`${vendor.businessName} portfolio ${index + 1}`}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            <section id="reviews" className="profile-section reviews-section">
+              <div className="profile-section-heading">
+                <h2>Customer reviews</h2>
+              </div>
+              <div className="rating-overview">
+                <div>
+                  <strong>
+                    {vendor.reviewCount
+                      ? Number(vendor.rating).toFixed(1)
+                      : "New"}
+                  </strong>
+                  <span>
+                    {vendor.reviewCount > 0
+                      ? `${vendor.reviewCount} marketplace reviews`
+                      : "No reviews yet"}
+                  </span>
+                </div>
+                <p>Customer feedback from completed Smitten bookings.</p>
+              </div>
+              <ReviewList reviews={reviews} />
+            </section>
+          </article>
+
+          <aside
+            className="profile-enquiry-card"
+            aria-label="Enquire with this vendor"
+          >
+            <h2>Enquire with {vendor.businessName}</h2>
+            <div className="vendor-profile-price">
+              <small>Starting from</small>
+              <strong>{formatNaira(Number(vendor.startingPrice))}</strong>
+            </div>
+            <p>
+              Tell {vendor.businessName} what you have in mind. Ask about
+              availability, services and a quote for your day.
+            </p>
+            {vendor.acceptingEnquiries ? (
+              <>
+                <button className="public-button" onClick={() => openEnquiry()}>
+                  Request a quote
+                </button>
+                <p className="public-enquiry-note">
+                  Enquiring is free. Discuss the details with the vendor before
+                  booking.
+                </p>
+              </>
+            ) : (
+              <div className="public-showcase-note">
+                <strong>Showcase profile</strong>
+                <p>
+                  This vendor hasn’t connected their Smitten inbox yet. You can
+                  save their work or{" "}
+                  <Link className="public-link" href="/#featured">
+                    find another vendor
+                  </Link>
+                  .
+                </p>
+              </div>
+            )}
+          </aside>
+        </section>
+      </main>
+      {vendor.acceptingEnquiries && (
+        <div className="public-profile-mobile-action">
+          <span>
+            Starting from
+            <strong>{formatNaira(Number(vendor.startingPrice))}</strong>
+          </span>
+          <button className="public-button" onClick={() => openEnquiry()}>
+            Request a quote
+          </button>
+        </div>
+      )}
+
+      <dialog
+        ref={enquiryDialog}
+        className="public-enquiry-dialog"
+        aria-labelledby="enquiry-title"
+        onCancel={(event) => {
+          if (submitting) event.preventDefault();
+          else setQuoteOpen(false);
+        }}
+        onClose={() => setQuoteOpen(false)}
+      >
+        <div className="public-dialog-header">
+          <span>Enquiry · {vendor.businessName}</span>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => setQuoteOpen(false)}
+            aria-label="Close enquiry"
+          >
+            <X size={20} />
+          </button>
+        </div>
+        {!submitted ? (
+          <>
+            <h2 id="enquiry-title">Tell us about your day.</h2>
+            <p>
+              Your enquiry goes directly to {vendor.businessName}. They’ll reply
+              in your Smitten conversation.
+            </p>
+            {selectedPackageId && (
+              <div className="selected-package-note">
+                <Check size={17} />
+                <span>
+                  Selected package:{" "}
+                  <strong>
+                    {
+                      vendor.packages.find(
+                        (item) => item.id === selectedPackageId,
+                      )?.title
+                    }
+                  </strong>
+                </span>
+              </div>
+            )}
+            <form onSubmit={sendQuote} className="quote-request-form">
+              <div>
+                <label>
+                  Your name
+                  <input
+                    name="contactName"
+                    value={contactName}
+                    onChange={(event) => setContactName(event.target.value)}
+                    required
+                    maxLength={160}
+                    autoComplete="name"
+                  />
+                </label>
+                <label>
+                  Email address
+                  <input
+                    name="contactEmail"
+                    value={contactEmail}
+                    onChange={(event) => setContactEmail(event.target.value)}
+                    required
+                    type="email"
+                    autoComplete="email"
+                  />
+                </label>
+              </div>
+              <div>
+                <label>
+                  Wedding date
+                  <input
+                    name="weddingDate"
+                    required
+                    type="date"
+                    value={details.weddingDate}
+                    onChange={(event) =>
+                      setDetails({
+                        ...details,
+                        weddingDate: event.target.value,
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  City or venue
+                  <input
+                    name="weddingLocation"
+                    required
+                    maxLength={160}
+                    value={details.weddingLocation}
+                    onChange={(event) =>
+                      setDetails({
+                        ...details,
+                        weddingLocation: event.target.value,
+                      })
+                    }
+                    placeholder="Where are you celebrating?"
+                  />
+                </label>
+              </div>
+              <div>
+                <label>
+                  Guests (optional)
+                  <input
+                    name="guestCount"
+                    type="number"
+                    min="1"
+                    max="100000"
+                    value={details.guestCount}
+                    onChange={(event) =>
+                      setDetails({ ...details, guestCount: event.target.value })
+                    }
+                    placeholder="e.g. 250"
+                  />
+                </label>
+                <label>
+                  Budget range (optional)
+                  <select
+                    name="budgetBand"
+                    value={details.budgetBand}
+                    onChange={(event) =>
+                      setDetails({ ...details, budgetBand: event.target.value })
+                    }
+                  >
+                    <option value="">Not decided yet</option>
+                    <option>Under ₦1m</option>
+                    <option>₦1m – ₦3m</option>
+                    <option>₦3m – ₦7m</option>
+                    <option>₦7m+</option>
+                  </select>
+                </label>
+              </div>
+              <label>
+                What do you need help with?
+                <textarea
+                  name="message"
+                  required
+                  minLength={10}
+                  maxLength={3000}
+                  rows={5}
+                  value={details.message}
+                  onChange={(event) =>
+                    setDetails({ ...details, message: event.target.value })
+                  }
+                  placeholder="Share the services, style and details you’d like to discuss."
+                />
+              </label>
+              {enquiryError && (
+                <p className="public-form-error" role="alert">
+                  {enquiryError}
+                </p>
+              )}
+              <button
+                className="public-button"
+                type="submit"
+                disabled={submitting}
+              >
+                {submitting ? "Sending enquiry…" : "Send enquiry"}
+              </button>
+            </form>
+          </>
+        ) : (
+          <div className="quote-success">
+            <div>
+              <Check size={32} />
+            </div>
+            <h2 id="enquiry-title">Your enquiry is on its way.</h2>
+            <p>
+              {vendor.businessName} now has your wedding details. Continue the
+              conversation in Smitten.
+            </p>
+            {conversationId && (
+              <Link
+                className="public-button"
+                href={`/messages/${conversationId}`}
+              >
+                Open conversation
+              </Link>
+            )}
+            <br />
+            <button
+              className="public-link"
+              onClick={() => {
+                setQuoteOpen(false);
+                setSubmitted(false);
+                setConversationId("");
+                setSelectedPackageId(null);
+              }}
+            >
+              Back to the profile
+            </button>
+          </div>
+        )}
+      </dialog>
+      {notice && (
+        <div className="public-toast" role="status">
+          {notice}
+          <button
+            type="button"
+            aria-label="Dismiss notification"
+            onClick={() => setNotice("")}
+          >
+            <X size={18} />
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

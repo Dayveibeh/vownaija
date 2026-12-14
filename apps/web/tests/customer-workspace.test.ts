@@ -7,7 +7,7 @@ import { seedMarketplace } from "../db/seed";
 import { getCustomerPlanning } from "../lib/customer-workspace";
 import { saveVendorProfileAndListing } from "../lib/vendor-listings";
 import { getOwnedVendor, saveOwnedPackage } from "../lib/vendor-workspace";
-import { createEnquiry } from "../lib/messaging";
+import { createEnquiry, sendConversationMessage, getConversationDetail } from "../lib/messaging";
 import { createConversationQuote, respondToQuote, listAccountBookings } from "../lib/quotes";
 import { getBookingPaymentSummary } from "../lib/payments";
 import { recommendCoupleVendors, coupleVendorFromMarketplaceRecord } from "@smitten/shared";
@@ -17,6 +17,7 @@ import { weddingDateInput } from "../lib/customer-validation";
 let actor: string | null = "customer-a";
 let failQuery = "";
 mock.module("@clerk/nextjs/server", { namedExports: { auth: async () => ({ userId: actor }), currentUser: async () => null } });
+const activity = await import("../app/api/workspace/activity/route");
 const preferences = await import("../app/api/customer/preferences/route");
 const budget = await import("../app/api/customer/budget/route");
 const checklist = await import("../app/api/customer/checklist/route");
@@ -210,4 +211,52 @@ test("enquiry and quote failures roll back every related write", async () => {
 test("customers can remove their own budget and checklist items", async () => {
   actor = "customer-a"; assert.equal((await budget.DELETE(request({ id: budgetId }, "DELETE"))).status, 200); assert.equal((await checklist.DELETE(request({ id: taskId }, "DELETE"))).status, 200);
   const plan = await getCustomerPlanning("customer-a"); assert.deepEqual(plan.budget, []); assert.deepEqual(plan.checklist, []);
+});
+
+
+test("workspace activity is private and read receipts persist without hiding later updates", async () => {
+  actor=null;assert.equal((await activity.GET()).status,401);
+  actor="vendor-a";assert.equal((await activity.GET()).status,403);
+  actor="customer-a";
+  const enquiry=await createEnquiry(actor,enquiryInput());
+  const quote=await createConversationQuote(enquiry.conversationId,"vendor-a",quoteInput);
+  let result=await activity.GET();assert.equal(result.headers.get("cache-control"),"no-store");
+  const baseline=(await result.json()).counts;assert.ok(baseline.quotes>0);
+  const through=new Date().toISOString();
+  assert.equal((await activity.PATCH(request({section:"quotes",through,id:quote.id},"PATCH","https://other.example"))).status,403);
+  assert.equal((await activity.PATCH(request({section:"quotes",through:"2099-01-01T00:00:00.000Z"},"PATCH"))).status,400);
+  assert.equal((await activity.PATCH(request({section:"messages",through},"PATCH"))).status,400);
+  // Another account cannot acknowledge this customer's quote.
+  actor="customer-b";
+  assert.deepEqual((await (await activity.GET()).json()).counts,{quotes:0,bookings:0,payments:0,messages:0});
+  await activity.PATCH(request({section:"quotes",through,id:quote.id},"PATCH"));
+  actor="customer-a";assert.equal((await (await activity.GET()).json()).counts.quotes,baseline.quotes);
+  await activity.PATCH(request({section:"quotes",through:"2000-01-01T00:00:00.000Z",id:quote.id},"PATCH"));
+  assert.equal((await (await activity.GET()).json()).counts.quotes,baseline.quotes);
+  await activity.PATCH(request({section:"quotes",through,id:quote.id},"PATCH"));
+  assert.equal((await (await activity.GET()).json()).counts.quotes,baseline.quotes-1);
+  await setupDatabaseSchema();
+  assert.equal((await (await activity.GET()).json()).counts.quotes,baseline.quotes-1);
+  const {booking}=await respondToQuote(quote.id,actor,"accept");
+  const bookings=(await (await activity.GET()).json()).counts.bookings;assert.ok(bookings>0);
+  const seen=new Date().toISOString();
+  await activity.PATCH(request({section:"bookings",through:seen,id:booking.id},"PATCH"));
+  assert.equal((await (await activity.GET()).json()).counts.bookings,bookings-1);
+  await postgres.query("UPDATE bookings SET status='completed',updated_at=$1::timestamptz + interval '1 millisecond' WHERE id=$2",[seen,booking.id]);
+  assert.equal((await (await activity.GET()).json()).counts.bookings,bookings);
+  // A delayed acknowledgement from the older page must not clear this update.
+  await activity.PATCH(request({section:"bookings",through:seen,id:booking.id},"PATCH"));
+  assert.equal((await (await activity.GET()).json()).counts.bookings,bookings);
+  const paymentId=crypto.randomUUID();
+  await postgres.query("INSERT INTO payment_orders(id,booking_id,customer_clerk_user_id,vendor_owner_clerk_user_id,provider_reference,amount) VALUES($1,$2,'customer-a','vendor-a',$1,100000)",[paymentId,booking.id]);
+  assert.ok((await (await activity.GET()).json()).counts.payments>0);
+  await activity.PATCH(request({section:"payments",through:new Date().toISOString()},"PATCH"));
+  assert.equal((await (await activity.GET()).json()).counts.payments,0);
+  await postgres.query("UPDATE payment_orders SET status='paid',updated_at=now() WHERE id=$1",[paymentId]);
+  assert.equal((await (await activity.GET()).json()).counts.payments,1);
+  const before=(await (await activity.GET()).json()).counts.messages;
+  await sendConversationMessage(enquiry.conversationId,"vendor-a","Your booking details are ready.");
+  assert.equal((await (await activity.GET()).json()).counts.messages,before+1);
+  await getConversationDetail(enquiry.conversationId,"customer-a","couple");
+  assert.equal((await (await activity.GET()).json()).counts.messages,before);
 });

@@ -35,7 +35,7 @@ export function ConversationList({
       <section className="phase2-list-wrap">
         <div className="phase2-list-heading"><div><p className="eyebrow"><span /> {isVendor ? "Vendor workspace" : "My wedding"}</p><h1>{title}</h1><p>{intro}</p></div><div className="phase2-list-count"><MessageSquare /><strong>{conversations.length}</strong><span>{conversations.length === 1 ? "conversation" : "conversations"}</span></div></div>
 
-        {conversations.length === 0 ? <section className="phase2-empty"><span><Mail /></span><h2>{mode === "enquiries" ? "No enquiries yet" : "Your inbox is ready"}</h2><p>{isVendor ? "When a couple sends an enquiry from your Smitten profile, it will appear here." : "Start with a vendor profile and send an enquiry. Replies will appear here."}</p><Link href={isVendor ? "/" : "/"} className="button button-primary">{isVendor ? "View marketplace" : "Find vendors"} <ArrowRight size={16} /></Link></section>
+        {conversations.length === 0 ? <section className="phase2-empty"><span><Mail /></span><h2>{mode === "enquiries" ? "No enquiries yet" : "Your inbox is ready"}</h2><p>{isVendor ? "When a couple sends an enquiry from your Smitten profile, it will appear here." : "Start with a vendor profile and send an enquiry. Replies will appear here."}</p><Link href={isVendor ? "/" : "/couples/vendors"} className="button button-primary">{isVendor ? "View marketplace" : "Find vendors"} <ArrowRight size={16} /></Link></section>
           : <div className={mode === "enquiries" ? "phase2-enquiry-grid" : "phase2-conversation-list"}>
             {conversations.map((item) => {
               const person = isVendor ? item.customerName : item.vendorName;

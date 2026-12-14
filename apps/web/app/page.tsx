@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import "./editorial-home.css";
 import { Brand } from "./components/Brand";
+import { CategorySlider } from "./components/CategorySlider";
 import { SessionAccountNav } from "./components/SessionAccountNav";
 import {
   BadgeCheck,
@@ -389,29 +390,20 @@ export default function Home() {
             right people to make them yours.
           </p>
         </div>
-        <div className="ed-categories">
-          {categories.map(({ name, icon: Icon, note }) => (
-            <button
-              key={name}
-              aria-label={`Browse ${name}`}
-              aria-pressed={category === (categoryAliases[name] ?? name)}
-              onClick={() => {
-                setCategory(categoryAliases[name] ?? name);
-                document
-                  .getElementById("featured")
-                  ?.scrollIntoView({ behavior: "smooth" });
-              }}
-            >
-              <span className="ed-category-icon" aria-hidden="true">
-                <Icon size={25} strokeWidth={1.4} />
-              </span>
-              <span className="ed-category-copy">
-                <strong>{name}</strong>
-                <small>{note}</small>
-              </span>
-            </button>
-          ))}
-        </div>
+        <CategorySlider
+          showHeading={false}
+          items={categories.map(({ name, icon: Icon, note }) => ({
+            label: name,
+            value: categoryAliases[name] ?? name,
+            description: note,
+            icon: <Icon size={25} strokeWidth={1.4} />,
+          }))}
+          selected={category}
+          onSelect={(value) => {
+            setCategory(value);
+            document.getElementById("featured")?.scrollIntoView({ behavior: "smooth" });
+          }}
+        />
       </section>
 
       <section

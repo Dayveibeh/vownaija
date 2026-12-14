@@ -416,3 +416,10 @@ export type NotificationRecord = typeof notifications.$inferSelect;
 
 export type ProviderWebhookEventRecord = typeof providerWebhookEvents.$inferSelect;
 export type PaymentReconciliationRecord = typeof paymentReconciliations.$inferSelect;
+
+export const workspaceActivityReads = pgTable("workspace_activity_reads", {
+  clerkUserId: text("clerk_user_id").notNull().references(() => users.clerkUserId, { onDelete: "cascade" }),
+  section: text("section", { enum: ["quotes", "bookings", "payments"] }).notNull(),
+  entityId: text("entity_id").notNull(),
+  seenVersionAt: timestamp("seen_version_at", { withTimezone: true }).notNull(),
+}, (table) => [primaryKey({ columns: [table.clerkUserId, table.section, table.entityId] })]);
