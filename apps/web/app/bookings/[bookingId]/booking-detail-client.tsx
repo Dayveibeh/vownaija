@@ -60,6 +60,7 @@ export default function BookingDetailClient({
   const [disputeStarting, setDisputeStarting] = useState(false);
   const [disputeError, setDisputeError] = useState("");
   const isCustomer = role === "couple";
+  const directSettlement = paymentSummary.settlementMode === "direct";
   const backHref = isCustomer ? "/couples/bookings" : "/dashboard/bookings";
   const counterparty = isCustomer ? booking.vendorName : booking.customerName;
 
@@ -206,7 +207,7 @@ export default function BookingDetailClient({
               ? "Refund needs attention"
               : "Refund processing",
       body: paymentSummary.caseStatus === "dispute_open"
-        ? "Vendor payout is paused while Smitten reviews the issue."
+        ? directSettlement ? "Smitten is reviewing the report with both parties. Settlement is not automatically paused." : "Vendor payout is paused while Smitten reviews the issue."
         : paymentSummary.caseStatus === "refund_processed"
           ? "Smitten records the payment as refunded."
           : paymentSummary.caseStatus === "refund_failed"
@@ -218,7 +219,7 @@ export default function BookingDetailClient({
     });
   }
 
-  if (paymentSummary.releaseStatus === "released") {
+  if (!directSettlement && paymentSummary.releaseStatus === "released") {
     paymentTimeline.push({
       key: "payout-released",
       title: paymentSummary.simulationEnabled ? "Test payout release completed" : "Vendor payout released",
@@ -239,7 +240,7 @@ export default function BookingDetailClient({
       icon: "payment",
     });
   } else if (
-    paymentSummary.paymentStatus === "paid" &&
+    !directSettlement && paymentSummary.paymentStatus === "paid" &&
     paymentSummary.caseStatus === "none" &&
     paymentSummary.releaseStatus !== "processing" &&
     paymentSummary.releaseStatus !== "queued"
@@ -323,7 +324,15 @@ export default function BookingDetailClient({
               <div><small>Balance</small><strong>{formatNaira(Math.max(0, paymentSummary.total - paymentSummary.depositAmount))}</strong><span>{paymentSummary.depositDue > 0 ? "Due after deposit" : `${formatNaira(paymentSummary.balanceDue)} remaining`}</span></div>
             </div>}
 
-            {paymentSummary.paymentStatus === "paid" || paymentSummary.paymentStatus === "partially_paid" || paymentSummary.paymentStatus === "refunded" ? <div className={`payment-protection-card ${paymentSummary.caseStatus === "dispute_open" || paymentSummary.caseStatus === "refund_needs_attention" ? "warning" : "success"}`}>
+            {!directSettlement && <p className="booking-payment-legacy">Existing protected booking: the payment terms accepted when you booked still apply.</p>}
+            {directSettlement ? <div className={`payment-protection-card ${paymentSummary.caseStatus === "dispute_open" ? "warning" : "success"}`}>
+              {paymentSummary.caseStatus === "dispute_open" ? <AlertTriangle size={21} /> : <CreditCard size={21} />}
+              <span><strong>{paymentSummary.caseStatus === "dispute_open" ? "Support case open" : paymentSummary.paymentStatus === "unpaid" ? "Pay securely with Paystack" : "Payment recorded"}</strong>
+                <small>{paymentSummary.caseStatus === "dispute_open"
+                  ? "Smitten will review the issue with both parties. A report does not automatically pause settlement or trigger a refund."
+                  : "Paystack settles payments to the vendor’s connected bank account, less processing fees, on its settlement schedule. No customer release is required."}</small>
+              </span>
+            </div> : paymentSummary.paymentStatus === "paid" || paymentSummary.paymentStatus === "partially_paid" || paymentSummary.paymentStatus === "refunded" ? <div className={`payment-protection-card ${paymentSummary.caseStatus === "dispute_open" || paymentSummary.caseStatus === "refund_needs_attention" ? "warning" : "success"}`}>
               {paymentSummary.caseStatus === "dispute_open" || paymentSummary.caseStatus === "refund_needs_attention"
                 ? <AlertTriangle size={21} />
                 : paymentSummary.releaseStatus === "released" || paymentSummary.caseStatus === "refund_processed"
@@ -379,7 +388,7 @@ export default function BookingDetailClient({
             </div>}
 
             {isCustomer && paymentSummary.outstanding > 0 && <div className="payment-action-row">
-              <button className="booking-pay-button" onClick={() => void startPayment()} disabled={paymentStarting || !paymentSummary.providerConfigured}>
+              <button className="booking-pay-button" onClick={() => void startPayment()} disabled={paymentStarting || !paymentSummary.providerConfigured || (directSettlement && !paymentSummary.vendorPayoutReady)}>
                 <CreditCard size={17} /> {paymentStarting
                   ? "Opening secure checkout…"
                   : paymentSummary.nextPaymentPurpose === "deposit"
@@ -389,10 +398,11 @@ export default function BookingDetailClient({
                       : `Pay ${formatNaira(paymentSummary.nextPaymentAmount || paymentSummary.outstanding)}`}
               </button>
               {!paymentSummary.providerConfigured && <small>Paystack test keys still need to be added to this preview before checkout can open.</small>}
+              {directSettlement && !paymentSummary.vendorPayoutReady && <small>The vendor needs to connect a Paystack settlement account before checkout is available.</small>}
               {paymentError && <small className="payment-error">{paymentError}</small>}
             </div>}
 
-            {isCustomer && paymentSummary.paymentStatus === "paid" && paymentSummary.caseStatus === "none" && paymentSummary.releaseStatus !== "released" && paymentSummary.releaseStatus !== "processing" && paymentSummary.releaseStatus !== "queued" && <div className="payout-release-action">
+            {!directSettlement && isCustomer && paymentSummary.paymentStatus === "paid" && paymentSummary.caseStatus === "none" && paymentSummary.releaseStatus !== "released" && paymentSummary.releaseStatus !== "processing" && paymentSummary.releaseStatus !== "queued" && <div className="payout-release-action">
               <div>
                 <HandCoins size={20} />
                 <span>
@@ -420,11 +430,11 @@ export default function BookingDetailClient({
               {releaseError && <small className="payment-error">{releaseError}</small>}
             </div>}
 
-            {isCustomer && paymentSummary.paymentStatus === "paid" && paymentSummary.releaseStatus !== "released" && paymentSummary.caseStatus === "none" && <div className="payment-dispute-action">
+            {isCustomer && (paymentSummary.paymentStatus === "paid" || paymentSummary.paymentStatus === "partially_paid") && (directSettlement || paymentSummary.releaseStatus !== "released") && paymentSummary.caseStatus === "none" && <div className="payment-dispute-action">
               {!showDisputeForm ? <>
                 <div>
                   <AlertTriangle size={18} />
-                  <span><strong>Something wrong with this booking?</strong><small>Report a problem before payout is released. Smitten will immediately pause the vendor payout.</small></span>
+                  <span><strong>Something wrong with this booking?</strong><small>{directSettlement ? "Tell us what happened. Smitten can help both parties discuss a resolution; reporting does not automatically stop payment or guarantee a refund." : "Report a problem before payout is released. Smitten will immediately pause the vendor payout."}</small></span>
                 </div>
                 <button type="button" onClick={() => setShowDisputeForm(true)}>Report a problem</button>
               </> : <>
@@ -440,7 +450,7 @@ export default function BookingDetailClient({
                   <div>
                     <button type="button" className="secondary" onClick={() => { setShowDisputeForm(false); setDisputeError(""); }}>Cancel</button>
                     <button type="button" onClick={() => void openDispute()} disabled={disputeStarting || disputeReason.trim().length < 10}>
-                      {disputeStarting ? "Opening dispute…" : "Pause payout & report"}
+                      {disputeStarting ? "Sending report…" : directSettlement ? "Submit report" : "Pause payout & report"}
                     </button>
                   </div>
                   {disputeError && <small className="payment-error">{disputeError}</small>}

@@ -251,6 +251,9 @@ export async function setupDatabaseSchema() {
     sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_plan text NOT NULL DEFAULT 'full'`,
     sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS deposit_amount numeric(14,2)`,
     sql`UPDATE bookings SET deposit_amount=total WHERE deposit_amount IS NULL`,
+    // Preserve the terms of existing bookings; only new bookings use direct settlement.
+    sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS settlement_mode text NOT NULL DEFAULT 'legacy_hold' CHECK (settlement_mode IN ('legacy_hold','direct'))`,
+    sql`ALTER TABLE bookings ALTER COLUMN settlement_mode SET DEFAULT 'direct'`,
     sql`
         CREATE TABLE IF NOT EXISTS payment_orders (
           id text PRIMARY KEY,
@@ -271,6 +274,10 @@ export async function setupDatabaseSchema() {
           updated_at timestamptz NOT NULL DEFAULT now()
         )
     `,
+    sql`ALTER TABLE payment_orders ADD COLUMN IF NOT EXISTS settlement_mode text NOT NULL DEFAULT 'legacy_hold' CHECK (settlement_mode IN ('legacy_hold','direct'))`,
+    sql`ALTER TABLE payment_orders ADD COLUMN IF NOT EXISTS vendor_subaccount_code text`,
+    sql`ALTER TABLE payment_orders DROP CONSTRAINT IF EXISTS payment_orders_funds_status_check`,
+    sql`ALTER TABLE payment_orders ADD CONSTRAINT payment_orders_funds_status_check CHECK (funds_status IN ('not_received','held','releasable','released','refunded','disputed','provider_managed'))`,
     sql`
         CREATE TABLE IF NOT EXISTS payment_events (
           id text PRIMARY KEY,
@@ -324,6 +331,8 @@ export async function setupDatabaseSchema() {
           updated_at timestamptz NOT NULL DEFAULT now()
         )
     `,
+    sql`ALTER TABLE vendor_payout_profiles ADD COLUMN IF NOT EXISTS subaccount_code text`,
+    sql`ALTER TABLE vendor_payout_profiles ADD COLUMN IF NOT EXISTS provider_mode text CHECK (provider_mode IN ('test','live'))`,
     sql`
         CREATE TABLE IF NOT EXISTS payout_releases (
           id text PRIMARY KEY,

@@ -29,7 +29,7 @@ export function PaymentList({
           <div>
             <p className="eyebrow"><span /> {isVendor ? "Vendor workspace" : "My wedding"}</p>
             <h1>Payments</h1>
-            <p>{isVendor ? "Track customer payments and whether each payout is still pending release." : "See every Smitten payment linked to your confirmed bookings."}</p>
+            <p>{isVendor ? "Track customer payments, deposits and balances through Paystack." : "See every Smitten payment linked to your confirmed bookings."}</p>
           </div>
           <div className="phase3-payment-total">
             <CreditCard />
@@ -54,7 +54,9 @@ export function PaymentList({
             <div className="phase3-payment-amount">
               <strong>{formatNaira(payment.amount)}</strong>
               <small>
-                {payment.fundsStatus === "held"
+                {payment.fundsStatus === "provider_managed"
+                  ? <><CheckCircle2 size={12} /> Paystack settlement</>
+                  : payment.fundsStatus === "held"
                   ? <><ShieldCheck size={12} /> {isVendor ? "Awaiting customer release" : "Protected until release"}</>
                   : payment.fundsStatus === "releasable"
                     ? <><Clock3 size={12} /> Release ready</>

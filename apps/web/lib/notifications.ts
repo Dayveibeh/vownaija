@@ -184,6 +184,7 @@ async function paymentContext(paymentOrderId: string) {
       p.vendor_owner_clerk_user_id,
       p.amount,
       p.purpose,
+      p.settlement_mode,
       b.total,
       b.service_summary,
       b.payment_plan,
@@ -224,6 +225,18 @@ export async function notifyPaymentPaid(paymentOrderId: string) {
   const outstanding = Math.max(0, total - paid);
   const purpose = String(context.purpose);
   const href = `/bookings/${bookingId}`;
+  if (context.settlement_mode === "direct") {
+    for (const [userId, audience] of [[customerId, "customer"], [vendorId, "vendor"]]) {
+      await createNotification({
+        userId, type: outstanding <= 0 ? "payment.complete" : purpose === "deposit" ? "deposit.paid" : "payment.received",
+        title: outstanding <= 0 ? "Booking fully paid" : purpose === "deposit" ? "Deposit paid" : "Payment received",
+        body: `${formatNaira(amount)} confirmed for ${service}. ${outstanding > 0 ? `${formatNaira(outstanding)} remains. ` : ""}Paystack handles vendor settlement; no customer release is required.`,
+        href, uniqueKey: `payment:${paymentOrderId}:direct:${audience}`,
+      });
+    }
+    return;
+  }
+
 
   if (purpose === "deposit" && outstanding > 0) {
     await createNotification({
@@ -402,15 +415,19 @@ export async function notifyDisputeOpened(paymentOrderId: string, reason: string
     userId: String(context.customer_clerk_user_id),
     type: "dispute.opened",
     title: "Payment issue reported",
-    body: `Your report for ${service} has been recorded. The vendor payout is paused while Smitten reviews it.`,
+    body: context.settlement_mode === "direct"
+      ? `Your report for ${service} has been recorded. Smitten will review the issue with both parties; this does not pause settlement or guarantee a refund.`
+      : `Your report for ${service} has been recorded. The vendor payout is paused while Smitten reviews it.`,
     href,
     uniqueKey: `payment:${paymentOrderId}:dispute-opened:customer`,
   });
   await createNotification({
     userId: String(context.vendor_owner_clerk_user_id),
     type: "dispute.opened",
-    title: "Payout paused",
-    body: `The customer reported an issue with ${service}. The payout is paused while Smitten reviews the case.`,
+    title: context.settlement_mode === "direct" ? "Customer report received" : "Payout paused",
+    body: context.settlement_mode === "direct"
+      ? `The customer reported an issue with ${service}. Contact Smitten support to provide your response. The report does not automatically pause settlement or trigger a refund.`
+      : `The customer reported an issue with ${service}. The payout is paused while Smitten reviews the case.`,
     href,
     uniqueKey: `payment:${paymentOrderId}:dispute-opened:vendor`,
   });
@@ -438,7 +455,7 @@ export async function notifyDisputeResolved(paymentOrderId: string) {
     userId: String(context.customer_clerk_user_id),
     type: "dispute.resolved",
     title: "Payment dispute resolved",
-    body: `Smitten has resolved the payment dispute for ${service}. The payment is protected and eligible for the normal release flow again.`,
+    body: context.settlement_mode === "direct" ? `Smitten has closed the support case for ${service}. Settlement remains with Paystack.` : `Smitten has resolved the payment dispute for ${service}. The payment is protected and eligible for the normal release flow again.`,
     href,
     uniqueKey: `payment:${paymentOrderId}:dispute-resolved:customer`,
   });
@@ -446,7 +463,7 @@ export async function notifyDisputeResolved(paymentOrderId: string) {
     userId: String(context.vendor_owner_clerk_user_id),
     type: "dispute.resolved",
     title: "Payment dispute resolved",
-    body: `The dispute for ${service} has been resolved. The booking has returned to the protected payment flow.`,
+    body: context.settlement_mode === "direct" ? `Smitten has closed the support case for ${service}. No funds were moved by closing the case.` : `The dispute for ${service} has been resolved. The booking has returned to the protected payment flow.`,
     href,
     uniqueKey: `payment:${paymentOrderId}:dispute-resolved:vendor`,
   });

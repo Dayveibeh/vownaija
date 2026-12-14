@@ -1,3 +1,4 @@
+import { rejectCrossOriginWrite } from "@/lib/vendor-api-auth";
 import { accountAccessResponse } from "@/lib/account-access";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
@@ -11,6 +12,7 @@ const schema = z.object({
 });
 
 export async function POST(request: Request) {
+  const rejected = rejectCrossOriginWrite(request); if (rejected) return rejected;
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ message: "Sign in required." }, { status: 401 });
 

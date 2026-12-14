@@ -1,3 +1,4 @@
+import { rejectCrossOriginWrite } from "@/lib/vendor-api-auth";
 import { accountAccessResponse } from "@/lib/account-access";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
@@ -24,6 +25,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const rejected = rejectCrossOriginWrite(request); if (rejected) return rejected;
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ message: "Sign in required." }, { status: 401 });
   const profile = await getUserProfile(userId);
@@ -45,6 +47,7 @@ export async function POST(request: Request) {
   } catch (error) {
     const code = error instanceof Error ? error.message : "";
     if (code === "PAYSTACK_NOT_CONFIGURED") return NextResponse.json({ message: "Paystack test keys are not configured on this deployment yet." }, { status: 503 });
+    if (code === "SUBACCOUNT_CREATION_FAILED") return NextResponse.json({ message: "Paystack could not connect this account for settlement. Please try again or contact support." }, { status: 409 });
     if (code === "INVALID_ACCOUNT_NUMBER") return NextResponse.json({ message: "Enter a valid 10-digit account number." }, { status: 400 });
     if (code === "ACCOUNT_RESOLUTION_FAILED") return NextResponse.json({ message: "Paystack could not verify that account number with the selected bank." }, { status: 400 });
     console.error("Failed to configure vendor payout profile", error);
@@ -53,7 +56,8 @@ export async function POST(request: Request) {
 }
 
 
-export async function DELETE() {
+export async function DELETE(request: Request) {
+  const rejected = rejectCrossOriginWrite(request); if (rejected) return rejected;
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ message: "Sign in required." }, { status: 401 });
 

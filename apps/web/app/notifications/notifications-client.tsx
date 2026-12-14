@@ -89,7 +89,7 @@ export default function NotificationsClient({
           <div>
             <p className="eyebrow"><span /> Activity</p>
             <h1>Notifications</h1>
-            <p>Payments, booking protection, disputes and payout updates in one place.</p>
+            <p>Payments, booking updates and support reports in one place.</p>
           </div>
           <div className="notifications-heading-actions">
             <span><Bell size={15} /> {unread} unread</span>

@@ -11,13 +11,15 @@ import {
 } from "@/lib/notifications";
 
 export type PaymentStatus = "created" | "pending" | "paid" | "failed" | "cancelled" | "refunded";
-export type FundsStatus = "not_received" | "held" | "releasable" | "released" | "refunded" | "disputed";
+export type SettlementMode = "legacy_hold" | "direct";
+export type FundsStatus = "not_received" | "held" | "releasable" | "released" | "refunded" | "disputed" | "provider_managed";
 export type PayoutReleaseStatus = "not_ready" | "ready" | "queued" | "processing" | "released" | "failed";
 export type PaymentCaseStatus = "none" | "dispute_open" | "refund_processing" | "refund_needs_attention" | "refund_processed" | "refund_failed";
 export type ReconciliationResult = "matched" | "repaired" | "needs_attention";
 
 export type PaymentView = {
   id: string;
+  settlementMode: SettlementMode;
   bookingId: string;
   provider: "paystack";
   providerReference: string;
@@ -35,6 +37,7 @@ export type PaystackBank = { name: string; code: string };
 export type VendorPayoutProfileView = {
   provider: "paystack";
   recipientCode: string | null;
+  directSettlementReady: boolean;
   accountName: string | null;
   bankName: string | null;
   accountLast4: string | null;
@@ -52,6 +55,7 @@ export type AccountPaymentView = PaymentView & {
 
 export type BookingPaymentSummary = {
   bookingId: string;
+  settlementMode: SettlementMode;
   total: number;
   paid: number;
   outstanding: number;
@@ -98,6 +102,7 @@ type PaystackVerifyResponse = {
     currency: string;
     paid_at?: string | null;
     customer?: { email?: string };
+    subaccount?: { subaccount_code?: string };
   };
 };
 
@@ -192,6 +197,7 @@ async function expireStalePaymentAttempts() {
 function mapPayment(row: Record<string, unknown>): PaymentView {
   return {
     id: String(row.id),
+    settlementMode: row.settlement_mode === "direct" ? "direct" : "legacy_hold",
     bookingId: String(row.booking_id),
     provider: "paystack",
     providerReference: String(row.provider_reference),
@@ -293,7 +299,7 @@ export async function getBookingPaymentSummary(
   await expireStalePaymentAttempts();
 
   const bookingRows = await sql`
-    SELECT id,total,currency_code,payment_plan,deposit_amount,customer_clerk_user_id,vendor_owner_clerk_user_id
+    SELECT id,total,currency_code,payment_plan,deposit_amount,settlement_mode,customer_clerk_user_id,vendor_owner_clerk_user_id
     FROM bookings
     WHERE id=${bookingId}
       AND (
@@ -339,14 +345,17 @@ export async function getBookingPaymentSummary(
 
   const latestPaid = payments.find((payment) => payment.status === "paid");
   const vendorPayoutRows = await sql`
-    SELECT status,recipient_code
+    SELECT status,recipient_code,subaccount_code,provider_mode
     FROM vendor_payout_profiles
     WHERE vendor_owner_clerk_user_id=${String(booking.vendor_owner_clerk_user_id)}
     LIMIT 1
   `;
+  const settlementMode = booking.settlement_mode === "direct" ? "direct" : "legacy_hold";
   const vendorPayoutReady =
     String(vendorPayoutRows[0]?.status ?? "") === "verified" &&
-    Boolean(vendorPayoutRows[0]?.recipient_code);
+    (settlementMode === "direct"
+      ? Boolean(vendorPayoutRows[0]?.subaccount_code) && vendorPayoutRows[0]?.provider_mode === paystackMode()
+      : Boolean(vendorPayoutRows[0]?.recipient_code));
 
   const releaseRows = await sql`
     SELECT pr.status,pr.provider_transfer_reference,pr.released_at
@@ -386,6 +395,7 @@ export async function getBookingPaymentSummary(
 
   return {
     bookingId,
+    settlementMode,
     total,
     paid,
     outstanding,
@@ -403,7 +413,7 @@ export async function getBookingPaymentSummary(
     releaseStatus,
     vendorPayoutReady,
     payoutMode: paystackMode(),
-    releaseEnabled: isPayoutReleaseEnabled(),
+    releaseEnabled: settlementMode === "legacy_hold" && isPayoutReleaseEnabled(),
     simulationEnabled: isPayoutSimulationEnabled(),
     releaseAt: iso(releaseRows[0]?.released_at),
     caseStatus,
@@ -444,6 +454,17 @@ export async function initializeBookingPayment(
   if (outstanding <= 0) throw new Error("BOOKING_ALREADY_PAID");
   if (!isPaystackConfigured()) throw new Error("PAYSTACK_NOT_CONFIGURED");
 
+  const settlementMode = booking.settlement_mode === "direct" ? "direct" : "legacy_hold";
+  let subaccountCode: string | null = null;
+  if (settlementMode === "direct") {
+    const [profile] = await sql`SELECT status,subaccount_code,provider_mode FROM vendor_payout_profiles
+      WHERE vendor_owner_clerk_user_id=${String(booking.vendor_owner_clerk_user_id)} LIMIT 1`;
+    if (profile?.status !== "verified" || !profile.subaccount_code || profile.provider_mode !== paystackMode()) {
+      throw new Error("VENDOR_SETTLEMENT_ACCOUNT_REQUIRED");
+    }
+    subaccountCode = String(profile.subaccount_code);
+  }
+
   const paymentPlan = String(booking.payment_plan ?? "full") === "deposit" ? "deposit" : "full";
   const depositAmount = paymentPlan === "deposit"
     ? Math.min(total, Math.max(0, money(booking.deposit_amount)))
@@ -464,10 +485,10 @@ export async function initializeBookingPayment(
   await sql`
     INSERT INTO payment_orders (
       id,booking_id,customer_clerk_user_id,vendor_owner_clerk_user_id,provider,
-      provider_reference,purpose,amount,currency_code,status,funds_status,created_at,updated_at
+      provider_reference,purpose,amount,currency_code,status,funds_status,settlement_mode,vendor_subaccount_code,created_at,updated_at
     ) VALUES (
       ${id},${bookingId},${customerUserId},${String(booking.vendor_owner_clerk_user_id)},'paystack',
-      ${reference},${purpose},${amount},'NGN','created','not_received',${now},${now}
+      ${reference},${purpose},${amount},'NGN','created','not_received',${settlementMode},${subaccountCode},${now},${now}
     )
   `;
 
@@ -481,6 +502,9 @@ export async function initializeBookingPayment(
         currency: "NGN",
         reference,
         callback_url: callbackUrl.toString(),
+        // Zero platform commission. Paystack settles directly to the vendor,
+        // less its processing fee, without a customer-controlled release.
+        ...(subaccountCode ? { subaccount: subaccountCode, transaction_charge: 0, bearer: "subaccount" } : {}),
         metadata: {
           smitten_booking_id: bookingId,
           smitten_payment_order_id: id,
@@ -534,7 +558,8 @@ export async function reconcilePaystackPayment(reference: string) {
   if (!response.status || !data) throw new Error("PAYSTACK_VERIFY_FAILED");
 
   const expectedKobo = Math.round(money(order.amount) * 100);
-  if (data.reference !== reference || String(data.currency).toUpperCase() !== "NGN" || Number(data.amount) !== expectedKobo) {
+  if (data.reference !== reference || String(data.currency).toUpperCase() !== "NGN" || Number(data.amount) !== expectedKobo
+    || (order.settlement_mode === "direct" && (!order.vendor_subaccount_code || data.subaccount?.subaccount_code !== order.vendor_subaccount_code))) {
     throw new Error("PAYMENT_MISMATCH");
   }
 
@@ -542,7 +567,7 @@ export async function reconcilePaystackPayment(reference: string) {
     const paidAt = data.paid_at ? new Date(data.paid_at) : new Date();
     const updated = await sql`
       UPDATE payment_orders
-      SET status='paid',funds_status='held',provider_paid_at=${paidAt},updated_at=now()
+      SET status='paid',funds_status=${order.settlement_mode === "direct" ? "provider_managed" : "held"},provider_paid_at=${paidAt},updated_at=now()
       WHERE id=${String(order.id)}
         AND status IN ('created','pending','failed','cancelled')
       RETURNING id
@@ -602,7 +627,7 @@ export async function releaseBookingPayment(bookingId: string, customerUserId: s
 
   const sql = getSql();
   const bookingRows = await sql`
-    SELECT id,total,vendor_owner_clerk_user_id,customer_clerk_user_id,service_summary
+    SELECT id,total,vendor_owner_clerk_user_id,customer_clerk_user_id,service_summary,settlement_mode
     FROM bookings
     WHERE id=${bookingId}
       AND customer_clerk_user_id=${customerUserId}
@@ -610,6 +635,7 @@ export async function releaseBookingPayment(bookingId: string, customerUserId: s
   `;
   const booking = bookingRows[0];
   if (!booking) throw new Error("BOOKING_NOT_FOUND");
+  if (booking.settlement_mode === "direct") throw new Error("CUSTOMER_RELEASE_NOT_REQUIRED");
 
   const paidTotalRows = await sql`
     SELECT COALESCE(SUM(amount),0) AS paid
@@ -644,6 +670,7 @@ export async function releaseBookingPayment(bookingId: string, customerUserId: s
     WHERE booking_id=${bookingId}
       AND status='paid'
       AND funds_status IN ('held','releasable')
+      AND settlement_mode='legacy_hold'
     ORDER BY provider_paid_at ASC NULLS LAST, created_at ASC
   `;
   if (paymentRows.length === 0) {
@@ -917,6 +944,7 @@ export async function openPaymentDispute(bookingId: string, customerUserId: stri
   `;
   const payment = rows[0];
   if (!payment) throw new Error("PAYMENT_NOT_FOUND");
+  const directSettlement = payment.settlement_mode === "direct";
   if (String(payment.funds_status) === "released") throw new Error("PAYOUT_ALREADY_RELEASED");
   if (String(payment.funds_status) === "refunded") throw new Error("PAYMENT_ALREADY_REFUNDED");
 
@@ -926,7 +954,7 @@ export async function openPaymentDispute(bookingId: string, customerUserId: stri
       AND status IN ('queued','processing','paid')
     LIMIT 1
   `;
-  if (releaseRows[0]) throw new Error("PAYOUT_ALREADY_STARTED");
+  if (releaseRows[0] && !directSettlement) throw new Error("PAYOUT_ALREADY_STARTED");
 
   const existing = await sql`
     SELECT id FROM payment_cases
@@ -945,7 +973,7 @@ export async function openPaymentDispute(bookingId: string, customerUserId: stri
       ${caseId},${String(payment.id)},${bookingId},'dispute','open',${customerUserId},${normalizedReason},now(),now()
     )
   `;
-  await sql`
+  if (!directSettlement) await sql`
     UPDATE payment_orders
     SET funds_status='disputed',updated_at=now()
     WHERE id=${String(payment.id)} AND status='paid'
@@ -1060,12 +1088,14 @@ export async function reconcileAdminPayment(paymentOrderId: string, adminUserId:
   const referenceMatches = data.reference === reference;
   const currencyMatches = String(data.currency).toUpperCase() === "NGN";
   const amountMatches = Number(data.amount) === expectedKobo;
+  const settlementMatches = order.settlement_mode !== "direct"
+    || Boolean(order.vendor_subaccount_code && data.subaccount?.subaccount_code === order.vendor_subaccount_code);
 
   let result: ReconciliationResult = "matched";
   let note = "Smitten and Paystack agree on this transaction.";
   const providerStatus = String(data.status || "unknown").toLowerCase();
 
-  if (!referenceMatches || !currencyMatches || !amountMatches) {
+  if (!referenceMatches || !currencyMatches || !amountMatches || !settlementMatches) {
     result = "needs_attention";
     note = "Paystack returned transaction details that do not match the Smitten payment record. No automatic changes were made.";
   } else if (providerStatus === "success") {
@@ -1073,7 +1103,7 @@ export async function reconcileAdminPayment(paymentOrderId: string, adminUserId:
       const paidAt = data.paid_at ? new Date(data.paid_at) : new Date();
       const updated = await sql`
         UPDATE payment_orders
-        SET status='paid',funds_status='held',provider_paid_at=${paidAt},updated_at=now()
+        SET status='paid',funds_status=${order.settlement_mode === "direct" ? "provider_managed" : "held"},provider_paid_at=${paidAt},updated_at=now()
         WHERE id=${paymentOrderId}
           AND status IN ('created','pending','failed','cancelled')
           AND funds_status='not_received'
@@ -1081,7 +1111,9 @@ export async function reconcileAdminPayment(paymentOrderId: string, adminUserId:
       `;
       if (updated[0]) {
         result = "repaired";
-        note = "Paystack confirms payment succeeded. Smitten was repaired to paid / held.";
+        note = order.settlement_mode === "direct"
+          ? "Paystack confirms payment succeeded. Settlement is handled by Paystack without customer release."
+          : "Paystack confirms payment succeeded. Smitten was repaired to paid / held.";
         await insertPaymentEventOnce(
           paymentOrderId,
           "payment.reconciled_paid",
@@ -1181,7 +1213,7 @@ export async function resolvePaymentDispute(paymentOrderId: string, adminUserId:
   await sql`
     UPDATE payment_orders
     SET funds_status='held',updated_at=now()
-    WHERE id=${paymentOrderId} AND status='paid' AND funds_status='disputed'
+    WHERE id=${paymentOrderId} AND status='paid' AND funds_status='disputed' AND settlement_mode='legacy_hold'
   `;
   await insertPaymentEventOnce(
     paymentOrderId,
@@ -1202,6 +1234,9 @@ export async function initiatePaymentRefund(paymentOrderId: string, adminUserId:
   const paymentRows = await sql`SELECT * FROM payment_orders WHERE id=${paymentOrderId} LIMIT 1`;
   const payment = paymentRows[0];
   if (!payment) throw new Error("PAYMENT_NOT_FOUND");
+  // Direct settlements may already have reached the vendor. A refund must be
+  // agreed with the vendor and reconciled with Paystack, not debited blindly.
+  if (payment.settlement_mode === "direct") throw new Error("DIRECT_REFUND_REQUIRES_REVIEW");
   if (String(payment.status) !== "paid") throw new Error("PAYMENT_NOT_REFUNDABLE");
   if (String(payment.funds_status) === "released") throw new Error("PAYOUT_ALREADY_RELEASED");
   if (String(payment.funds_status) === "refunded") throw new Error("PAYMENT_ALREADY_REFUNDED");
@@ -1523,7 +1558,7 @@ export async function listPaystackBanks(): Promise<PaystackBank[]> {
 
 export async function getVendorPayoutProfile(vendorUserId: string): Promise<VendorPayoutProfileView> {
   const rows = await getSql()`
-    SELECT provider,recipient_code,account_name,bank_name,account_last4,status
+    SELECT provider,recipient_code,subaccount_code,provider_mode,account_name,bank_name,account_last4,status
     FROM vendor_payout_profiles
     WHERE vendor_owner_clerk_user_id=${vendorUserId}
     LIMIT 1
@@ -1532,6 +1567,7 @@ export async function getVendorPayoutProfile(vendorUserId: string): Promise<Vend
   return {
     provider: "paystack",
     recipientCode: row?.recipient_code ? String(row.recipient_code) : null,
+    directSettlementReady: row?.status === "verified" && Boolean(row?.subaccount_code) && row?.provider_mode === paystackMode(),
     accountName: row?.account_name ? String(row.account_name) : null,
     bankName: row?.bank_name ? String(row.bank_name) : null,
     accountLast4: row?.account_last4 ? String(row.account_last4) : null,
@@ -1550,16 +1586,8 @@ export async function configureVendorPayoutProfile(
   if (!/^\d{10}$/.test(accountNumber)) throw new Error("INVALID_ACCOUNT_NUMBER");
 
   const sql = getSql();
-  const currentProfileRows = await sql`
-    SELECT recipient_code
-    FROM vendor_payout_profiles
-    WHERE vendor_owner_clerk_user_id=${vendorUserId}
-    LIMIT 1
-  `;
-  const previousRecipientCode = currentProfileRows[0]?.recipient_code
-    ? String(currentProfileRows[0].recipient_code)
-    : null;
-
+  const [currentProfile] = await sql`SELECT recipient_code FROM vendor_payout_profiles
+    WHERE vendor_owner_clerk_user_id=${vendorUserId} LIMIT 1`;
   const vendorRows = await sql`
     SELECT business_name,contact_name
     FROM vendor_profiles
@@ -1577,78 +1605,58 @@ export async function configureVendorPayoutProfile(
   const accountName = resolved.data?.account_name?.trim();
   if (!accountName) throw new Error("ACCOUNT_RESOLUTION_FAILED");
 
-  const recipient = await paystackRequest<{
+  // Create an immutable destination for new checkouts. Existing orders keep
+  // their original subaccount, including when the vendor changes their bank.
+  const subaccount = await paystackRequest<{
     status: boolean;
-    data?: { recipient_code?: string; active?: boolean };
-  }>("/transferrecipient", {
+    data?: { subaccount_code?: string; active?: boolean; currency?: string; domain?: string };
+  }>("/subaccount", {
     method: "POST",
     body: JSON.stringify({
-      type: "nuban",
-      name: accountName,
-      account_number: accountNumber,
+      business_name: String(vendor.business_name),
       bank_code: input.bankCode,
-      currency: "NGN",
-      description: `Smitten payout account for ${String(vendor.business_name)}`,
-      metadata: { smitten_vendor_user_id: vendorUserId },
+      account_number: accountNumber,
+      percentage_charge: 0,
+      description: "Smitten vendor settlement",
+      metadata: JSON.stringify({ smitten_vendor_user_id: vendorUserId }),
     }),
   });
+  const subaccountCode = subaccount.data?.subaccount_code;
+  if (!subaccount.status || !subaccountCode || subaccount.data?.active === false
+    || (subaccount.data?.domain && subaccount.data.domain !== paystackMode())) throw new Error("SUBACCOUNT_CREATION_FAILED");
 
-  const recipientCode = recipient.data?.recipient_code;
-  if (!recipientCode) throw new Error("RECIPIENT_CREATION_FAILED");
-
+  // Only legacy bookings still need transfer recipients. Never replace their
+  // destination while switching a profile to Paystack's settlement flow.
+  let recipientCode = currentProfile?.recipient_code ? String(currentProfile.recipient_code) : null;
+  const [legacyBooking] = await sql`SELECT id FROM bookings WHERE vendor_owner_clerk_user_id=${vendorUserId}
+    AND settlement_mode='legacy_hold' LIMIT 1`;
+  if (legacyBooking && !recipientCode) {
+    const recipient = await paystackRequest<{ status: boolean; data?: { recipient_code?: string } }>("/transferrecipient", {
+      method: "POST",
+      body: JSON.stringify({ type: "nuban", name: accountName, account_number: accountNumber, bank_code: input.bankCode, currency: "NGN" }),
+    });
+    if (!recipient.status || !recipient.data?.recipient_code) throw new Error("RECIPIENT_CREATION_FAILED");
+    recipientCode = recipient.data.recipient_code;
+  }
   await sql`
     INSERT INTO vendor_payout_profiles(
-      vendor_owner_clerk_user_id,provider,recipient_code,account_name,bank_name,account_last4,status,created_at,updated_at
+      vendor_owner_clerk_user_id,provider,recipient_code,subaccount_code,provider_mode,account_name,bank_name,account_last4,status,created_at,updated_at
     ) VALUES(
-      ${vendorUserId},'paystack',${recipientCode},${accountName},${input.bankName},${accountNumber.slice(-4)},'verified',now(),now()
+      ${vendorUserId},'paystack',${recipientCode},${subaccountCode},${paystackMode()},${accountName},${input.bankName},${accountNumber.slice(-4)},'verified',now(),now()
     )
     ON CONFLICT (vendor_owner_clerk_user_id) DO UPDATE SET
-      provider='paystack',
-      recipient_code=EXCLUDED.recipient_code,
-      account_name=EXCLUDED.account_name,
-      bank_name=EXCLUDED.bank_name,
-      account_last4=EXCLUDED.account_last4,
-      status='verified',
-      updated_at=now()
+      subaccount_code=EXCLUDED.subaccount_code,provider_mode=EXCLUDED.provider_mode,
+      recipient_code=EXCLUDED.recipient_code,account_name=EXCLUDED.account_name,
+      bank_name=EXCLUDED.bank_name,account_last4=EXCLUDED.account_last4,status='verified',updated_at=now()
   `;
-
-  if (previousRecipientCode && previousRecipientCode !== recipientCode) {
-    try {
-      await paystackRequest<{ status: boolean; message?: string }>(
-        `/transferrecipient/${encodeURIComponent(previousRecipientCode)}`,
-        { method: "DELETE" },
-      );
-    } catch (error) {
-      console.warn("Unable to deactivate previous Paystack payout recipient", error);
-    }
-  }
 
   return getVendorPayoutProfile(vendorUserId);
 }
 
 export async function removeVendorPayoutProfile(vendorUserId: string) {
-  const sql = getSql();
-  const rows = await sql`
-    SELECT recipient_code
-    FROM vendor_payout_profiles
-    WHERE vendor_owner_clerk_user_id=${vendorUserId}
-    LIMIT 1
-  `;
-  const recipientCode = rows[0]?.recipient_code ? String(rows[0].recipient_code) : null;
-
-  if (!rows[0]) return getVendorPayoutProfile(vendorUserId);
-  if (recipientCode) {
-    if (!isPaystackConfigured()) throw new Error("PAYSTACK_NOT_CONFIGURED");
-    await paystackRequest<{ status: boolean; message?: string }>(
-      `/transferrecipient/${encodeURIComponent(recipientCode)}`,
-      { method: "DELETE" },
-    );
-  }
-
-  await sql`
-    DELETE FROM vendor_payout_profiles
-    WHERE vendor_owner_clerk_user_id=${vendorUserId}
-  `;
-
+  // Disconnect future checkouts locally. Do not deactivate provider accounts:
+  // existing checkouts/settlements and historical protected payments still use them.
+  await getSql()`UPDATE vendor_payout_profiles SET status='disabled',updated_at=now()
+    WHERE vendor_owner_clerk_user_id=${vendorUserId}`;
   return getVendorPayoutProfile(vendorUserId);
 }

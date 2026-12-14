@@ -102,6 +102,7 @@ export default function QuoteDetailClient({
             {quote.paymentPlan === "deposit" && <span><small>Remaining balance</small><strong>{formatNaira(Math.max(0, quote.total - quote.depositAmount))}</strong></span>}
           </section>
 
+          {!quote.bookingId && ["sent", "viewed"].includes(quote.status) && <section className="quote-document-notes"><small>Payment handling</small><p>Payments are processed by Paystack and settled to the vendor without a customer release step. Agree the service details and payment schedule before accepting.</p></section>}
           {quote.notes && <section className="quote-document-notes"><small>Note from {quote.vendorName}</small><p>{quote.notes}</p></section>}
 
           <footer>
