@@ -21,6 +21,7 @@ An enquiry that requires sign-in retains its fields in tab-local session storage
 
 - Production TypeScript and Next.js production build.
 - Existing vendor API and direct-settlement payment regression suites against isolated PostgreSQL and mocked providers.
-- Browser review of homepage/results, applied filters, profile gallery and enquiry panel. Authenticated submission and real payments are intentionally excluded from visual QA.
+- Browser layout review of static renders from the implemented components at desktop and mobile widths, covering homepage/search, portfolio counts and enquiry fields. These use labelled fixtures with mocked account navigation; they do not verify hydrated search, saving or enquiry submission.
+- The Vercel preview builds successfully and retains normal Vercel sign-in protection. Live browser interaction requires an authenticated Vercel session. Authenticated enquiry submission and real payments remain unverified.
 
 The shared styles are scoped to `.smitten-public`; approved customer, vendor and admin workspace layouts retain their existing styles. The previous homepage-only stylesheet remains available in the repository but is no longer loaded by the redesigned homepage.

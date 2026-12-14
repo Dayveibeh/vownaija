@@ -15,6 +15,7 @@
   --line: var(--public-line);
   background: var(--public-paper);
   color: var(--public-ink);
+  font-family: var(--font-geist, Arial), sans-serif;
   font-size: 1rem;
   line-height: 1.6;
   min-height: 100dvh;
@@ -1398,5 +1399,42 @@
   .smitten-public * {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+/* Search precedes the photograph on small screens and keeps its desktop row. */
+.smitten-public .public-hero-copy {
+  grid-column: 1;
+  grid-row: 1;
+}
+.smitten-public .public-hero-photo {
+  grid-column: 2;
+  grid-row: 1;
+}
+.smitten-public .public-hero .public-search-section {
+  grid-column: 1/-1;
+  grid-row: 2;
+  width: 100%;
+  padding-bottom: 0;
+}
+.smitten-public .public-profile-gallery.media-empty {
+  display: block;
+}
+.smitten-public .public-profile-gallery.media-empty > div {
+  min-height: 0;
+  height: 140px;
+  aspect-ratio: auto;
+}
+.smitten-public .public-profile-gallery.media-empty .public-media-fallback {
+  min-height: 0;
+}
+@media (max-width: 700px) {
+  .smitten-public .public-hero .public-search-section {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .smitten-public .public-hero-photo {
+    grid-column: 1;
+    grid-row: 3;
   }
 }

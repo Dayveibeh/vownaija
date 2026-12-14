@@ -183,13 +183,11 @@ export default function Home() {
     if (value.budget !== "Any budget") params.set("budget", value.budget);
     if (value.q) params.set("q", value.q);
     window.history.pushState(null, "", `/?${params}#featured`);
-    document
-      .getElementById("featured")
-      ?.scrollIntoView({
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "instant"
-          : "smooth",
-      });
+    document.getElementById("featured")?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    });
   }
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -286,6 +284,73 @@ export default function Home() {
               Find your wedding vendors
             </a>
           </div>
+          <section
+            className="public-search-section public-container"
+            id="vendor-search"
+            aria-label="Find wedding vendors"
+          >
+            <form className="public-search-form" onSubmit={search}>
+              <label>
+                <span>Service</span>
+                <div className="public-select">
+                  <select
+                    aria-label="Vendor service"
+                    value={draft.category}
+                    onChange={(event) =>
+                      setDraft({ ...draft, category: event.target.value })
+                    }
+                  >
+                    <option>All vendors</option>
+                    {categories.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown size={17} />
+                </div>
+              </label>
+              <label>
+                <span>Location</span>
+                <div className="public-select">
+                  <select
+                    aria-label="Wedding location"
+                    value={draft.location}
+                    onChange={(event) =>
+                      setDraft({ ...draft, location: event.target.value })
+                    }
+                  >
+                    <option>Nigeria</option>
+                    {locations.map((city) => (
+                      <option key={city}>{city}</option>
+                    ))}
+                  </select>
+                  <ChevronDown size={17} />
+                </div>
+              </label>
+              <label>
+                <span>Vendor budget</span>
+                <div className="public-select">
+                  <select
+                    aria-label="Vendor budget"
+                    value={draft.budget}
+                    onChange={(event) =>
+                      setDraft({ ...draft, budget: event.target.value })
+                    }
+                  >
+                    {budgets.map((value) => (
+                      <option key={value}>{value}</option>
+                    ))}
+                  </select>
+                  <ChevronDown size={17} />
+                </div>
+              </label>
+              <button className="public-button" type="submit">
+                <Search size={18} />
+                Find vendors
+              </button>
+            </form>
+          </section>
           <figure className="public-hero-photo">
             <div>
               <Image
@@ -299,74 +364,6 @@ export default function Home() {
             </div>
             <figcaption>A celebration that feels like you.</figcaption>
           </figure>
-        </section>
-
-        <section
-          className="public-search-section public-container"
-          id="vendor-search"
-          aria-label="Find wedding vendors"
-        >
-          <form className="public-search-form" onSubmit={search}>
-            <label>
-              <span>Service</span>
-              <div className="public-select">
-                <select
-                  aria-label="Vendor service"
-                  value={draft.category}
-                  onChange={(event) =>
-                    setDraft({ ...draft, category: event.target.value })
-                  }
-                >
-                  <option>All vendors</option>
-                  {categories.map((item) => (
-                    <option key={item.value} value={item.value}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={17} />
-              </div>
-            </label>
-            <label>
-              <span>Location</span>
-              <div className="public-select">
-                <select
-                  aria-label="Wedding location"
-                  value={draft.location}
-                  onChange={(event) =>
-                    setDraft({ ...draft, location: event.target.value })
-                  }
-                >
-                  <option>Nigeria</option>
-                  {locations.map((city) => (
-                    <option key={city}>{city}</option>
-                  ))}
-                </select>
-                <ChevronDown size={17} />
-              </div>
-            </label>
-            <label>
-              <span>Vendor budget</span>
-              <div className="public-select">
-                <select
-                  aria-label="Vendor budget"
-                  value={draft.budget}
-                  onChange={(event) =>
-                    setDraft({ ...draft, budget: event.target.value })
-                  }
-                >
-                  {budgets.map((value) => (
-                    <option key={value}>{value}</option>
-                  ))}
-                </select>
-                <ChevronDown size={17} />
-              </div>
-            </label>
-            <button className="public-button" type="submit">
-              <Search size={18} />
-              Find vendors
-            </button>
-          </form>
         </section>
 
         <section

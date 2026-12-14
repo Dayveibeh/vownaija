@@ -268,7 +268,7 @@ export default function VendorProfileClient({
             Back to vendors
           </Link>
           <div
-            className={`public-profile-gallery media-${previewGallery.length || 1}`}
+            className={`public-profile-gallery media-${previewGallery.length || "empty"}`}
           >
             {(previewGallery.length ? previewGallery : [""]).map(
               (media, index) => (
@@ -438,7 +438,7 @@ export default function VendorProfileClient({
             className="profile-enquiry-card"
             aria-label="Enquire with this vendor"
           >
-            <h2>Make room for your plans.</h2>
+            <h2>Enquire with {vendor.businessName}</h2>
             <div className="vendor-profile-price">
               <small>Starting from</small>
               <strong>{formatNaira(Number(vendor.startingPrice))}</strong>
