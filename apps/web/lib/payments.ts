@@ -1614,7 +1614,7 @@ export async function configureVendorPayoutProfile(
     method: "POST",
     body: JSON.stringify({
       business_name: String(vendor.business_name),
-      bank_code: input.bankCode,
+      settlement_bank: input.bankCode,
       account_number: accountNumber,
       percentage_charge: 0,
       description: "Smitten vendor settlement",

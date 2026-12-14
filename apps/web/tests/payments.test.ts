@@ -37,7 +37,7 @@ before(() => {
     providerCalls.push({ path: url.pathname, body });
     if (providerFailure) return Response.json({ status: false, message: "Test provider failure" }, { status: 503 });
     if (url.pathname === "/bank/resolve") return Response.json({ status: true, data: { account_name: "Vendor A" } });
-    if (url.pathname === "/subaccount") return Response.json({ status: true, data: { subaccount_code: `ACCT_fixture_${++accountVersion}`, active: true, domain: "test" } });
+    if (url.pathname === "/subaccount") { assert.equal(body.settlement_bank, "058"); assert.equal(body.bank_code, undefined); return Response.json({ status: true, data: { subaccount_code: `ACCT_fixture_${++accountVersion}`, active: true, domain: "test" } }); }
     if (url.pathname === "/transferrecipient") return Response.json({ status: true, data: { recipient_code: "RCP_legacy" } });
     if (url.pathname === "/transaction/initialize") return Response.json({ status: true, data: { reference: body.reference, authorization_url: "https://checkout.paystack.com/fixture", access_code: "fixture" } });
     if (url.pathname.startsWith("/transaction/verify/")) return Response.json({ status: true, data: nextVerification });
@@ -151,7 +151,7 @@ test("vendor account setup creates a zero-commission Paystack subaccount and pre
   assert.equal(profile.directSettlementReady, true); assert.equal(profile.recipientCode, "RCP_existing");
   assert.equal(profile.accountLast4, "6789"); assert.ok(!JSON.stringify(profile).includes("0123456789"));
   const call = providerCalls.findLast(c => c.path === "/subaccount")!;
-  assert.equal(call.body.percentage_charge, 0); assert.equal(call.body.bank_code, "058");
+  assert.equal(call.body.percentage_charge, 0); assert.equal(call.body.settlement_bank, "058");
   const [row] = (await postgres.query<{subaccount_code:string}>("SELECT subaccount_code FROM vendor_payout_profiles")).rows;
   assert.equal(row.subaccount_code, "ACCT_fixture_1");
 });
