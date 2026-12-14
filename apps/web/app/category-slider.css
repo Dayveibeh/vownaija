@@ -119,48 +119,23 @@
    Restrict this to a mouse/trackpad so taps do not leave touch devices paused. */
 @media (hover: hover) and (pointer: fine) {
   .category-slider:hover .category-slider-track {
-    animation-play-state: paused;
+    animation-play-state: paused !important;
   }
 }
 .category-slider-viewport:focus-within {
   overflow-x: auto;
 }
-.category-slider-viewport:focus-within .category-slider-track {
+.category-slider .category-slider-viewport:focus-within .category-slider-track {
   animation: none !important;
   transform: none;
 }
 .category-slider-viewport:focus-within .category-slider-copy {
   display: none;
 }
+/* Keep this deliberately moving strip active even when the homepage's
+   general reduced-motion rule disables decorative animations. */
 @media (prefers-reduced-motion: reduce) {
-  .category-slider .category-slider-copy {
-    display: none;
-  }
   .category-slider .category-slider-track {
-    width: 100%;
-    animation: none !important;
-    transform: none;
-  }
-  .category-slider .category-slider-group {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    width: 100%;
-    padding: 0;
-    gap: 0 30px;
-  }
-  .category-slider .category-slider-item {
-    width: 100%;
-    transition: none;
-  }
-  @media (max-width: 700px) {
-    .category-slider .category-slider-group {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0 16px;
-    }
-  }
-  @media (max-width: 440px) {
-    .category-slider .category-slider-group {
-      grid-template-columns: 1fr;
-    }
+    animation: smitten-category-flow var(--slider-duration, 66s) linear infinite !important;
   }
 }
