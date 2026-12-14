@@ -5,6 +5,7 @@ This branch refines the homepage/results and vendor profile before extending the
 ## Review
 
 - `/`: shorter homepage, existing Nigerian photography, shared wine/cream identity, explicit service/location/budget search.
+- The service categories form a continuous horizontal slider. Hover, keyboard focus and manual browsing pause motion; an explicit Pause/Play control is available. Reduced-motion preferences show a static grid. Repeated visual items are excluded from the screen-reader and keyboard sequence.
 - `/?location=Lagos#featured`: vendor results with removable applied filters, keyword search, shareable URL and browser Back support.
 - `/vendor/<existing-id>`: adaptive one/two/three-file preview, readable packages/reviews, genuine media fallback, and focused enquiry panel.
 - At narrow widths, the public navigation becomes a menu; vendor profiles get a bottom enquiry action and the form occupies the screen. Toasts clear that action.
@@ -25,3 +26,5 @@ An enquiry that requires sign-in retains its fields in tab-local session storage
 - The Vercel preview builds successfully and retains normal Vercel sign-in protection. Live browser interaction requires an authenticated Vercel session. Authenticated enquiry submission and real payments remain unverified.
 
 The shared styles are scoped to `.smitten-public`; approved customer, vendor and admin workspace layouts retain their existing styles. The previous homepage-only stylesheet remains available in the repository but is no longer loaded by the redesigned homepage.
+
+Category slider validation: the actual interactive component was bundled into an isolated local harness and checked in the browser for automatic movement, Pause/Play state, category selection and mobile layout. No third-party carousel dependency was added.

@@ -12,6 +12,7 @@ import {
 import { Brand } from "./components/Brand";
 import { PublicHeader } from "./components/PublicHeader";
 import { MarketplaceCard } from "./components/MarketplaceCard";
+import { CategorySlider } from "./components/CategorySlider";
 import "./public-marketplace.css";
 
 const categories = [
@@ -371,24 +372,11 @@ export default function Home() {
           id="categories"
           aria-labelledby="categories-title"
         >
-          <div className="public-section-heading compact">
-            <h2 id="categories-title">Every part of your day.</h2>
-            <p>Start with the people you need.</p>
-          </div>
-          <div className="public-category-list">
-            {categories.map((item) => (
-              <button
-                type="button"
-                key={item.value}
-                aria-pressed={filters.category === item.value}
-                onClick={() =>
-                  applyFilters({ ...filters, category: item.value })
-                }
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+          <CategorySlider
+            items={categories}
+            selected={filters.category}
+            onSelect={(category) => applyFilters({ ...filters, category })}
+          />
         </section>
 
         <section
