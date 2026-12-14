@@ -1,3 +1,4 @@
+import { rejectCrossOriginWrite } from "@/lib/vendor-api-auth";
 import { accountAccessResponse } from "@/lib/account-access";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
@@ -35,6 +36,7 @@ function payoutProviderMessage(code: string) {
 }
 
 export async function POST(request: Request) {
+  const rejected = rejectCrossOriginWrite(request); if (rejected) return rejected;
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ message: "Sign in required." }, { status: 401 });
 
@@ -60,6 +62,7 @@ export async function POST(request: Request) {
   } catch (error) {
     const code = error instanceof Error ? error.message : "";
     if (code === "BOOKING_NOT_FOUND") return NextResponse.json({ message: "Booking not found." }, { status: 404 });
+    if (code === "CUSTOMER_RELEASE_NOT_REQUIRED") return NextResponse.json({ message: "This booking uses Paystack settlement. Customer release is not required." }, { status: 409 });
     if (code === "PAYOUT_ACCOUNT_REQUIRED") return NextResponse.json({ message: "The vendor needs to connect and verify a payout account before funds can be released." }, { status: 409 });
     if (code === "PAYOUT_ALREADY_RELEASED") return NextResponse.json({ message: "This payout has already been released." }, { status: 409 });
     if (code === "PAYMENT_NOT_READY_FOR_RELEASE") return NextResponse.json({ message: "There is no paid Smitten payment ready for release." }, { status: 409 });

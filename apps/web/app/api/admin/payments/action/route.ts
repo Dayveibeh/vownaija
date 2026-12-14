@@ -44,6 +44,7 @@ export async function POST(request: Request) {
     const known: Record<string, string> = {
       DISPUTE_NOT_FOUND: "There is no open dispute for this payment.",
       PAYMENT_NOT_FOUND: "Payment not found.",
+      DIRECT_REFUND_REQUIRES_REVIEW: "Paystack handles settlement for this payment. A refund needs support review and coordination with the vendor and Paystack; this control cannot refund it automatically.",
       PAYOUT_ALREADY_RELEASED: "This payout has already been released and cannot be refunded through this control.",
       PAYOUT_ALREADY_STARTED: "This payout is already queued or processing and cannot be refunded from this control.",
       PAYMENT_ALREADY_REFUNDED: "This payment has already been refunded.",

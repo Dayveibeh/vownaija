@@ -14,7 +14,7 @@ export default function AdminFinanceClient({ initialPayments }: { initialPayment
     const promptText = action === "refund"
       ? window.prompt("Reason for this full refund:", "Refund approved by Smitten support")
       : action === "resolve_dispute"
-        ? "Resolve this dispute and return the payment to the held state?"
+        ? "Close this support case? Direct Paystack settlements are unchanged; legacy protected payments return to their original release flow."
         : null;
     if (action === "refund" && promptText === null) return;
     if (action === "resolve_dispute" && !window.confirm(String(promptText))) return;
@@ -64,7 +64,7 @@ export default function AdminFinanceClient({ initialPayments }: { initialPayment
           <div>
             <p className="eyebrow"><span /> Admin finance</p>
             <h1>Payment control</h1>
-            <p>Review held funds, customer disputes and provider refunds before money leaves Smitten.</p>
+            <p>Review payments, support cases and provider reconciliation. New payments settle through Paystack without customer release.</p>
           </div>
           <div className="phase3-payment-total">
             <ShieldAlert />
@@ -81,7 +81,7 @@ export default function AdminFinanceClient({ initialPayments }: { initialPayment
           {initialPayments.map((payment) => {
             const disputeOpen = payment.caseType === "dispute" && payment.caseStatus === "open";
             const refundActive = payment.caseType === "refund" && ["open","processing","needs_attention"].includes(payment.caseStatus || "");
-            const refundable = payment.status === "paid" && !["released","refunded"].includes(payment.fundsStatus);
+            const refundable = payment.settlementMode === "legacy_hold" && payment.status === "paid" && !["released","refunded"].includes(payment.fundsStatus);
 
             return <article className="admin-finance-card" key={payment.id}>
               <div className="admin-finance-icon"><CreditCard /></div>
@@ -114,9 +114,9 @@ export default function AdminFinanceClient({ initialPayments }: { initialPayment
                 {disputeOpen && <button disabled={busyId === payment.id} onClick={() => void runAction(payment.id,"resolve_dispute")}>
                   <CheckCircle2 size={15} /> Resolve dispute
                 </button>}
-                <button className="refund" disabled={busyId === payment.id || !refundable || refundActive} onClick={() => void runAction(payment.id,"refund")}>
+                {payment.settlementMode === "direct" ? <small>Refunds require support review and Paystack reconciliation.</small> : <button className="refund" disabled={busyId === payment.id || !refundable || refundActive} onClick={() => void runAction(payment.id,"refund")}>
                   <RotateCcw size={15} /> {refundActive ? "Refund processing" : "Full refund"}
-                </button>
+                </button>}
               </div>
             </article>;
           })}

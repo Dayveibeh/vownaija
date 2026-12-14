@@ -76,7 +76,7 @@ export default function PayoutSettingsClient({
 
   async function removePayoutAccount() {
     const confirmed = window.confirm(
-      "Remove this payout account? Smitten will no longer be able to release vendor payouts to it.",
+      "Disconnect this account for new checkouts? Existing checkouts and settlements keep their original destination.",
     );
     if (!confirmed) return;
 
@@ -100,7 +100,7 @@ export default function PayoutSettingsClient({
     }
   }
 
-  const connected = profile.status === "verified";
+  const connected = profile.directSettlementReady;
 
   return (
     <main className="phase3-payout-page">
@@ -109,16 +109,17 @@ export default function PayoutSettingsClient({
       <section className="phase3-payout-shell">
         <aside className="phase3-payout-intro">
           <p className="eyebrow"><span /> Vendor payouts</p>
-          <h1>Where Smitten sends your money.</h1>
-          <p>Connect a Nigerian bank account for future booking payouts. Your full account number is used for provider verification but is not stored in Smitten.</p>
+          <h1>Receive payments through Paystack.</h1>
+          <p>Connect a Nigerian bank account for new booking payments. Paystack settles directly to this account on its settlement schedule. Your full account number is not stored in Smitten.</p>
 
+          {profile.status === "verified" && !connected && <p>Reconnect your bank account to enable settlement for new bookings. Existing payment records remain available.</p>}
           <div className="phase3-payout-safety">
             <ShieldCheck />
-            <span><strong>Provider-verified payout account</strong><small>Paystack resolves the account name before a payout recipient is created.</small></span>
+            <span><strong>Provider-verified payout account</strong><small>Paystack checks your bank account details before it is connected for settlement.</small></span>
           </div>
           <div className="phase3-payout-safety">
             <LockKeyhole />
-            <span><strong>Release is separate from payment</strong><small>A customer paying does not automatically trigger a vendor transfer. Release rules remain a separate Smitten step.</small></span>
+            <span><strong>No customer release needed</strong><small>Each payment is settled by Paystack, less its processing fees. Smitten does not hold new payments pending customer approval and adds no commission.</small></span>
           </div>
         </aside>
 
@@ -138,7 +139,7 @@ export default function PayoutSettingsClient({
               <div className="phase3-payout-remove-row">
                 <div>
                   <strong>Remove payout account</strong>
-                  <small>This deactivates the Paystack transfer recipient and disconnects it from Smitten.</small>
+                  <small>Stops new checkouts using this account. Existing checkouts and settlements keep their original destination.</small>
                 </div>
                 <button type="button" onClick={removePayoutAccount} disabled={removing}>
                   <Trash2 size={15} /> {removing ? "Removing…" : "Remove"}
@@ -146,7 +147,7 @@ export default function PayoutSettingsClient({
               </div>
             </> : <div className="phase3-payout-empty">
               <Landmark />
-              <div><strong>No payout destination yet</strong><p>Add a verified bank account below before Smitten can release vendor payouts.</p></div>
+              <div><strong>No payout destination yet</strong><p>Connect your bank account below to accept new booking payments.</p></div>
             </div>}
           </section>
 
@@ -161,8 +162,8 @@ export default function PayoutSettingsClient({
             </div> : <form onSubmit={savePayoutAccount} className="phase3-payout-form">
               <p className="phase3-payout-form-intro">
                 {connected
-                  ? "Verify another bank account to replace your current payout destination."
-                  : "Enter the bank account you want Smitten to use for future vendor payouts."}
+                  ? "Connect a different bank account for new checkouts. Existing payments keep their original destination."
+                  : "Enter the bank account Paystack should settle new booking payments to."}
               </p>
               <label>Bank
                 <select value={bankCode} onChange={(event) => setBankCode(event.target.value)} required disabled={loadingBanks}>
@@ -180,7 +181,7 @@ export default function PayoutSettingsClient({
                   required
                 />
               </label>
-              <div className="phase3-payout-form-note"><ShieldCheck size={15} /><span>Paystack verifies the account name and creates the payout recipient. Smitten keeps only the resolved name, bank, last four digits and recipient code.</span></div>
+              <div className="phase3-payout-form-note"><ShieldCheck size={15} /><span>Paystack verifies the account name and connects it for settlement. Smitten stores only the account name, bank, last four digits and provider references.</span></div>
               {error && <p className="phase3-form-error">{error}</p>}
               {saved && <p className="phase3-form-success"><CheckCircle2 size={15} /> Payout account verified and {connected ? "updated" : "saved"}.</p>}
               {removed && <p className="phase3-form-success"><CheckCircle2 size={15} /> Previous payout account removed.</p>}

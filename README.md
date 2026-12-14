@@ -199,3 +199,48 @@ After deployment:
 5. Search Transactions by a known reference/email, try status and Nigeria-date filters, and inspect event/case/payout history. Check pagination and mobile readability. An ordinary customer/vendor and an admin with revoked trusted metadata must not be able to read admin APIs or use finance controls.
 
 Authenticated staging browser verification remains necessary after deployment.
+
+
+### Paystack settlement without escrow
+
+New bookings use Paystack subaccount settlement. Customers pay the accepted full price
+or the vendor's quoted deposit and balance. Each payment is routed to the vendor's
+connected subaccount, less Paystack processing fees, with **zero Smitten commission**.
+Paystack's settlement schedule applies; a verified charge is not proof that a bank
+settlement has completed. There is no customer release button or Smitten hold for
+these bookings, including deposits paid before the balance.
+
+Existing bookings and payment orders are marked `legacy_hold` on the first schema
+upgrade and retain their original protected-payment, release and refund workflows.
+The migration never relabels historical held funds as paid out, changes old terms,
+or initiates a transfer. New bookings are `direct`; each initialized order snapshots
+that mode and its original Paystack subaccount. Rerunning setup preserves both modes.
+
+Before testing new checkout, vendors must connect/reconnect their bank account at
+`/dashboard/payouts`. Old transfer recipients alone do not qualify as settlement
+accounts. Smitten verifies the account using Paystack, creates a subaccount, and
+stores only provider references, name, bank and last four digits. Test-mode accounts
+cannot be used with live keys. Account changes apply only to new checkouts; existing
+orders retain their previous destination. Disconnecting stops new checkouts without
+deactivating destinations needed by in-flight payments or legacy records.
+
+Support reports remain available for full and partially paid bookings. Reports
+notify both parties and admins but do not stop direct settlement or automatically
+refund the customer. Closing a direct support case moves no money. The legacy
+one-click refund control rejects direct settlements: support must review any refund,
+coordinate with the vendor and reconcile it with Paystack. This does not remove bank/provider
+dispute or consumer-remedy obligations.
+
+Validation: `npm run test:payments` uses isolated PostgreSQL and mocked Paystack
+responses. It covers migration preservation, account setup, deposit/balance routing,
+verification, account changes, complaints, refund/release guards, failed requests,
+mode mismatches and admin reconciliation. It never moves funds or contacts Paystack.
+Existing customer, vendor, review and admin suites are regression checks.
+
+Deploy by merging the PR and redeploying the existing Coolify web resource; the
+existing setup step applies the schema changes. No extra Coolify resource is needed.
+Keep Paystack callback/webhook URLs unchanged. Test a newly accepted booking in
+Paystack test mode, verify the vendor subaccount on the provider transaction, confirm
+both deposit and balance appear without a release action, and submit a support report.
+Confirm an old protected booking still has its original workflow. Provider-enabled
+subaccounts and authenticated staging checks are required before live use.
